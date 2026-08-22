@@ -545,7 +545,6 @@ const EXERCISES = [
   { group:'legs',      sub:'inner_thigh',   equip:'functional_trainer', name:'Cable Lateral Lunge',             desc:'Low pulley, step to side against resistance. Inner thigh.' },
   { group:'legs',      sub:'quads',         equip:'functional_trainer', name:'Cable Goblet Squat',              desc:'Low pulley, hold close to chest. Squat with cable tension.' },
   { group:'chest',     sub:'mid_chest',     equip:'functional_trainer', name:'Cable Chest Press',               desc:'Cables at chest height, step forward, press. Constant tension.' },
-  { group:'chest',     sub:'upper_chest',   equip:'functional_trainer', name:'Cable Incline Fly',               desc:'Low pulleys, incline bench. Fly motion with cables.' },
   { group:'shoulders', sub:'rear_delts',    equip:'functional_trainer', name:'Cable Y Raise',                   desc:'Low pulleys, raise arms in Y shape overhead. Lower traps.' },
   { group:'arms',      sub:'triceps',       equip:'functional_trainer', name:'Cable Overhead Tricep Ext (Bar)', desc:'High pulley, bar attachment. Extend overhead.' },
   { group:'legs',      sub:'quads',         equip:'functional_trainer', name:'Cable Step-Through Lunge',        desc:'Low cable, lunge forward through. Quads with cable resistance.' },
@@ -644,6 +643,28 @@ const EXERCISES = [
   { group:'core',      sub:'upper_abs',     equip:'functional_trainer', name:'Kneeling Cable Crunch',           desc:'High pulley, kneel, pull elbows to knees. Classic cable ab move.' },
   { group:'core',      sub:'upper_abs',     equip:'bands',              name:'Band Crunch Pulldown',            desc:'Anchor high, grab band, kneel and crunch elbows to thighs.' },
   { group:'core',      sub:'upper_abs',     equip:'kettlebell',         name:'KB Weighted Crunch',              desc:'KB on chest, crunch up. Extra load burns upper abs faster.' },
+
+  // ─── Cable additions ──────────────────────────────────────────────────────
+  { group:'legs',      sub:'hamstrings',    equip:'functional_trainer', name:'Cable Romanian Deadlift',         desc:'Low pulley, hinge at the hips. Tension held through the stretch.' },
+  { group:'legs',      sub:'hamstrings',    equip:'functional_trainer', name:'Single-Leg Cable RDL',            desc:'One leg, low pulley. Hinge and balance. Hamstring plus stability.' },
+  { group:'back',      sub:'lats',          equip:'functional_trainer', name:'Underhand Pulldown',              desc:'Supinated grip, pull to chest. Lats with more bicep help.' },
+  { group:'back',      sub:'lats',          equip:'functional_trainer', name:'Cable Pullover',                  desc:'High pulley, elbows locked straight. Arc down to thighs.' },
+  { group:'back',      sub:'rhomboids',     equip:'functional_trainer', name:'Single Arm Cable Row',            desc:'One arm, row to hip. Full stretch and squeeze each side.' },
+  { group:'arms',      sub:'biceps',        equip:'functional_trainer', name:'Cable Preacher Curl',             desc:'Preacher bench at low pulley. Elbows fixed on pad. Strict.' },
+  { group:'arms',      sub:'biceps',        equip:'functional_trainer', name:'Cable Concentration Curl',        desc:'Seated, elbow braced on inner thigh. Low pulley. Peak squeeze.' },
+  { group:'arms',      sub:'biceps',        equip:'functional_trainer', name:'Cable Drag Curl',                 desc:'Drag the bar up your torso, elbows travel back. Long head.' },
+  { group:'arms',      sub:'biceps',        equip:'functional_trainer', name:'Cable Spider Curl',               desc:'Chest on incline bench, arms hang to low pulley. No swing.' },
+  { group:'legs',      sub:'quads',         equip:'functional_trainer', name:'Cable Reverse Lunge',             desc:'Cable at chest, step back into lunge. Resist the pull forward.' },
+  { group:'legs',      sub:'calves',        equip:'functional_trainer', name:'Single-Leg Cable Calf Raise',     desc:'One leg, low pulley. Full stretch to full contraction.' },
+  { group:'legs',      sub:'calves',        equip:'functional_trainer', name:'Deficit Cable Calf Raise',        desc:'Stand on a plate, heels hang off. Extra range under tension.' },
+  { group:'shoulders', sub:'rear_delts',    equip:'functional_trainer', name:'Cable External Rotation',         desc:'Elbow at 90°, rotate the arm outward. Rotator cuff work.' },
+  { group:'shoulders', sub:'rear_delts',    equip:'functional_trainer', name:'Cable Internal Rotation',         desc:'Elbow at 90°, rotate inward across the body. Cuff balance.' },
+  { group:'core',      sub:'obliques',      equip:'functional_trainer', name:'Cable Side Bend',                 desc:'Low pulley at your side. Bend away, return slow. Direct obliques.' },
+  { group:'core',      sub:'obliques',      equip:'functional_trainer', name:'Cable Russian Twist',             desc:'Cable at chest height, rotate side to side. Horizontal plane.' },
+  { group:'core',      sub:'lower_abs',     equip:'functional_trainer', name:'Lying Cable Leg Raise',           desc:'Lie facing a low pulley, ankle strap. Raise legs against tension.' },
+  { group:'core',      sub:'deep_core',     equip:'functional_trainer', name:'Half-Kneeling Cable Chop',        desc:'One knee down, chop high to low. Anti-rotation through the hip.' },
+  { group:'core',      sub:'deep_core',     equip:'functional_trainer', name:'Tall-Kneeling Cable Lift',        desc:'Both knees down, lift low to high. Core braced, no hip drive.' },
+  { group:'core',      sub:'deep_core',     equip:'functional_trainer', name:'Cable Hip Flexor Knee Drive',     desc:'Ankle strap, drive the knee up like a sprint stride.' },
 ];
 
 // ─── SEED ─────────────────────────────────────────────────────────────────────
@@ -671,4 +692,9 @@ async function seed() {
   console.log('Done! ✓');
 }
 
-seed().catch(console.error).finally(() => process.exit(0));
+// Only seed when run directly — `require('./seed.js')` just gets the library.
+if (require.main === module) {
+  seed().catch(console.error).finally(() => process.exit(0));
+}
+
+module.exports = { EXERCISES };

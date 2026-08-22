@@ -22,6 +22,8 @@ export default function AdminPanel() {
   const [recentWorkouts, setRecentWorkouts] = useState([]);
   const [showPromoForm, setShowPromoForm] = useState(false);
   const [newPromo, setNewPromo] = useState({ code: "", discount: "", type: "percent", maxUses: "", expires: "" });
+  const [showGymForm, setShowGymForm] = useState(false);
+  const [newGym, setNewGym] = useState({ name: "", location: "", owner: "", monthlyFee: "", code: "" });
   const [toast, setToast] = useState(null);
   const [dataLoading, setDataLoading] = useState(true);
   const [selectedUserWorkouts, setSelectedUserWorkouts] = useState([]);
@@ -157,6 +159,79 @@ export default function AdminPanel() {
       setNewPromo({ code: "", discount: "", type: "percent", maxUses: "", expires: "" });
       setShowPromoForm(false);
       showToast(`Promo code ${promoData.code} created`);
+    } catch (e) { showToast("Error: " + (e.code || e.message)); }
+  };
+
+  const createGym = async () => {
+    if (!newGym.name.trim()) return;
+    const gymData = {
+      name: newGym.name.trim(),
+      location: newGym.location.trim() || "—",
+      owner: newGym.owner.trim() || "—",
+      monthlyFee: Number(newGym.monthlyFee) || 0,
+      code: newGym.code.trim().toUpperCase() || null,
+      plan: "basic",
+      equipment: [
+        { name: "Dumbbells", qty: 1, totalSessions: 0 },
+        { name: "Barbell", qty: 1, totalSessions: 0 },
+        { name: "Cable Machine", qty: 1, totalSessions: 0 },
+        { name: "Smith Machine", qty: 1, totalSessions: 0 },
+        { name: "Kettlebell", qty: 1, totalSessions: 0 },
+        { name: "Bands", qty: 1, totalSessions: 0 },
+        { name: "Bodyweight", qty: 1, totalSessions: 0 },
+      ],
+      trainers: [],
+      avgDailyUsers: 0,
+      peakHour: "—",
+      createdAt: serverTimestamp(),
+    };
+    try {
+      const ref = await addDoc(collection(db, 'gyms'), gymData);
+      setGyms(prev => [{ id: ref.id, ...gymData }, ...prev]);
+      setNewGym({ name: "", location: "", owner: "", monthlyFee: "", code: "" });
+      setShowGymForm(false);
+      showToast(`Gym "${gymData.name}" created`);
+    } catch (e) { showToast("Error: " + (e.code || e.message)); }
+  };
+
+  const deleteGym = async (id) => {
+    try {
+      await deleteDoc(doc(db, 'gyms', id));
+      setGyms(prev => prev.filter(g => g.id !== id));
+      // Clear gymId from any users assigned to this gym
+      const affected = users.filter(u => u.gymId === id);
+      await Promise.all(affected.map(u => updateDoc(doc(db, 'users', u.id), { gymId: null })));
+      setUsers(prev => prev.map(u => u.gymId === id ? { ...u, gymId: null } : u));
+      setSelectedGym(null);
+      showToast("Gym deleted");
+    } catch (e) { showToast("Error: " + (e.code || e.message)); }
+  };
+
+  const deleteUser = async (userId) => {
+    if (!confirm("Delete this user and all their data? This cannot be undone.")) return;
+    try {
+      // Delete user's workouts subcollection
+      const wSnap = await getDocs(collection(db, 'users', userId, 'workouts'));
+      await Promise.all(wSnap.docs.map(d => deleteDoc(doc(db, 'users', userId, 'workouts', d.id))));
+      // Delete user's exercises subcollection
+      const eSnap = await getDocs(collection(db, 'users', userId, 'exercises'));
+      await Promise.all(eSnap.docs.map(d => deleteDoc(doc(db, 'users', userId, 'exercises', d.id))));
+      // Delete user profile doc
+      await deleteDoc(doc(db, 'users', userId));
+      setUsers(prev => prev.filter(u => u.id !== userId));
+      setSelectedUser(null);
+      setSelectedUserWorkouts([]);
+      showToast("User deleted");
+    } catch (e) { showToast("Error: " + (e.code || e.message)); }
+  };
+
+  const updateUserGym = async (userId, gymId) => {
+    const val = gymId || null;
+    try {
+      await updateDoc(doc(db, 'users', userId), { gymId: val });
+      setUsers(prev => prev.map(u => u.id === userId ? { ...u, gymId: val } : u));
+      if (selectedUser?.id === userId) setSelectedUser(prev => ({ ...prev, gymId: val }));
+      showToast(val ? "Gym assigned" : "Gym removed");
     } catch (e) { showToast("Error: " + (e.code || e.message)); }
   };
 
@@ -364,15 +439,15 @@ export default function AdminPanel() {
             </div>
 
             <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 14, border: "1px solid rgba(255,255,255,0.06)", overflow: "hidden" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr 60px", padding: "12px 18px", background: "rgba(255,255,255,0.03)", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                {["User", "Status", "Workouts", "Gym", "Last Active", ""].map((h, i) => (
+              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr 1fr 60px", padding: "12px 18px", background: "rgba(255,255,255,0.03)", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+                {["User", "Status", "Workouts", "Gym", "Code", "Last Active", ""].map((h, i) => (
                   <div key={i} style={{ fontSize: "0.6rem", color: "#555", fontWeight: 700, letterSpacing: "2px", textTransform: "uppercase" }}>{h}</div>
                 ))}
               </div>
               {(searchQuery ? users.filter(u => (u.email || "").toLowerCase().includes(searchQuery.toLowerCase())) : users).map((u, i) => (
                 <div key={u.id} onClick={() => setSelectedUser(u)}
                   style={{
-                    display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr 60px", padding: "14px 18px", cursor: "pointer",
+                    display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr 1fr 60px", padding: "14px 18px", cursor: "pointer",
                     borderBottom: "1px solid rgba(255,255,255,0.04)", background: i % 2 === 0 ? "rgba(255,255,255,0.01)" : "transparent",
                     transition: "background 0.15s", animation: `slideIn 0.3s ease ${i * 0.03}s both`,
                   }}
@@ -390,6 +465,9 @@ export default function AdminPanel() {
                   </div>
                   <div style={{ display: "flex", alignItems: "center", fontSize: "0.72rem", color: "#666" }}>
                     {u.gymId ? gyms.find(g => g.id === u.gymId)?.name?.split(" ")[0] || "—" : "—"}
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", fontSize: "0.72rem", color: u.promoCode ? "#F39C12" : "#666" }}>
+                    {u.promoCode || "—"}
                   </div>
                   <div style={{ display: "flex", alignItems: "center", fontSize: "0.72rem", color: "#666" }}>{u.lastActive || "—"}</div>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", fontSize: "0.8rem", color: "#444" }}>→</div>
@@ -421,6 +499,8 @@ export default function AdminPanel() {
                   { label: "Workouts", value: selectedUser.workouts || 0, color: "#FF6B35" },
                   { label: "Last Active", value: selectedUser.lastActive || "—", color: "#2ECC71" },
                   { label: "Expires", value: selectedUser.expires || "N/A", color: "#9B59B6" },
+                  { label: "Gym", value: selectedUser.gymId ? gyms.find(g => g.id === selectedUser.gymId)?.name || "—" : "None", color: "#E67E22" },
+                  { label: "Promo Code", value: selectedUser.promoCode || "None", color: "#F39C12" },
                 ].map((s, i) => (
                   <div key={i} style={{ padding: "14px", borderRadius: 10, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", cursor: s.label === "Workouts" ? "pointer" : "default" }}
                     onClick={() => { if (s.label === "Workouts") loadUserWorkouts(selectedUser.id); }}>
@@ -459,6 +539,40 @@ export default function AdminPanel() {
                   </button>
                 </div>
               )}
+
+              {/* Delete user */}
+              {selectedUser.role !== "admin" && (
+                <div style={{ marginTop: 20, paddingTop: 20, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+                  <button onClick={() => deleteUser(selectedUser.id)}
+                    style={{ padding: "10px 20px", borderRadius: 10, cursor: "pointer", background: "rgba(231,76,60,0.1)", border: "1px solid rgba(231,76,60,0.25)", color: "#E74C3C", fontSize: "0.78rem", fontWeight: 700 }}>
+                    🗑 Delete User
+                  </button>
+                </div>
+              )}
+
+            </div>
+
+            {/* ── Gym & Promo Assignment ── */}
+            <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 16, padding: "24px", border: "1px solid rgba(255,255,255,0.06)", marginBottom: 20 }}>
+              <h3 style={{ margin: "0 0 16px", color: "#E67E22", fontSize: "0.8rem", fontWeight: 800, letterSpacing: "1px" }}>🏢 GYM & PROMO</h3>
+              <div style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "center" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ fontSize: "0.78rem", color: "#888", fontWeight: 600 }}>Gym:</span>
+                  <select
+                    value={selectedUser.gymId || ""}
+                    onChange={e => updateUserGym(selectedUser.id, e.target.value)}
+                    style={{ padding: "10px 16px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.06)", color: "#EEE", fontSize: "0.82rem", cursor: "pointer", outline: "none", minWidth: 180 }}>
+                    <option value="" style={{ background: "#1a1a2e" }}>No gym</option>
+                    {gyms.map(g => (
+                      <option key={g.id} value={g.id} style={{ background: "#1a1a2e" }}>{g.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ fontSize: "0.78rem", color: "#888", fontWeight: 600 }}>Promo Code:</span>
+                  <span style={{ fontSize: "0.9rem", fontWeight: 700, color: selectedUser.promoCode ? "#F39C12" : "#555" }}>{selectedUser.promoCode || "None"}</span>
+                </div>
+              </div>
             </div>
 
             {/* ── Workout History ── */}
@@ -536,7 +650,48 @@ export default function AdminPanel() {
                 <h2 style={{ margin: "0 0 4px", fontSize: "1.3rem", fontWeight: 800, color: "#FFF" }}>Partner Gyms</h2>
                 <p style={{ margin: 0, fontSize: "0.8rem", color: "#555" }}>{gyms.length} gyms • ${stats.gymRevenue.toFixed(0)}/mo B2B revenue</p>
               </div>
+              <button onClick={() => setShowGymForm(!showGymForm)}
+                style={{ padding: "10px 20px", borderRadius: 10, border: "none", cursor: "pointer", background: showGymForm ? "rgba(231,76,60,0.15)" : "linear-gradient(135deg, #FF6B35, #FF2D2D)", color: showGymForm ? "#E74C3C" : "#FFF", fontSize: "0.78rem", fontWeight: 700 }}>
+                {showGymForm ? "✕ Cancel" : "+ Add Gym"}
+              </button>
             </div>
+
+            {showGymForm && (
+              <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 14, padding: 20, border: "1px solid rgba(255,107,53,0.15)", marginBottom: 20, animation: "fadeIn 0.3s ease" }}>
+                <h3 style={{ margin: "0 0 14px", color: "#FF6B35", fontSize: "0.8rem", fontWeight: 800, letterSpacing: "1px" }}>NEW GYM</h3>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 14 }}>
+                  <div>
+                    <label style={{ fontSize: "0.65rem", color: "#888", letterSpacing: "1px", display: "block", marginBottom: 4 }}>GYM NAME *</label>
+                    <input type="text" value={newGym.name} onChange={e => setNewGym(p => ({ ...p, name: e.target.value }))} placeholder="Diced Fitness HQ"
+                      style={{ width: "100%", padding: "10px 14px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.05)", color: "#EEE", fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: "0.65rem", color: "#888", letterSpacing: "1px", display: "block", marginBottom: 4 }}>LOCATION</label>
+                    <input type="text" value={newGym.location} onChange={e => setNewGym(p => ({ ...p, location: e.target.value }))} placeholder="Los Angeles, CA"
+                      style={{ width: "100%", padding: "10px 14px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.05)", color: "#EEE", fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: "0.65rem", color: "#888", letterSpacing: "1px", display: "block", marginBottom: 4 }}>OWNER</label>
+                    <input type="text" value={newGym.owner} onChange={e => setNewGym(p => ({ ...p, owner: e.target.value }))} placeholder="John Smith"
+                      style={{ width: "100%", padding: "10px 14px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.05)", color: "#EEE", fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: "0.65rem", color: "#888", letterSpacing: "1px", display: "block", marginBottom: 4 }}>MONTHLY FEE ($)</label>
+                    <input type="number" value={newGym.monthlyFee} onChange={e => setNewGym(p => ({ ...p, monthlyFee: e.target.value }))} placeholder="99"
+                      style={{ width: "100%", padding: "10px 14px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.05)", color: "#EEE", fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: "0.65rem", color: "#888", letterSpacing: "1px", display: "block", marginBottom: 4 }}>GYM CODE</label>
+                    <input type="text" value={newGym.code} onChange={e => setNewGym(p => ({ ...p, code: e.target.value.toUpperCase() }))} placeholder="DICEDHQ"
+                      style={{ width: "100%", padding: "10px 14px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.05)", color: "#EEE", fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} />
+                  </div>
+                </div>
+                <button onClick={createGym} disabled={!newGym.name.trim()}
+                  style={{ padding: "12px 28px", borderRadius: 10, border: "none", cursor: newGym.name.trim() ? "pointer" : "default", background: newGym.name.trim() ? "linear-gradient(135deg, #2ECC71, #27AE60)" : "rgba(255,255,255,0.06)", color: newGym.name.trim() ? "#FFF" : "#555", fontSize: "0.82rem", fontWeight: 700 }}>
+                  Create Gym
+                </button>
+              </div>
+            )}
 
             {/* Gym KPIs */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))", gap: 12, marginBottom: 24 }}>
@@ -556,7 +711,7 @@ export default function AdminPanel() {
 
             {/* Gym Cards */}
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              {gyms.length === 0 && <div style={{ padding: 40, textAlign: "center", color: "#555", fontSize: "0.9rem" }}>No partner gyms yet. Add gyms via the seed script or Firebase Console.</div>}
+              {gyms.length === 0 && !showGymForm && <div style={{ padding: 40, textAlign: "center", color: "#555", fontSize: "0.9rem" }}>No partner gyms yet. Click "+ Add Gym" to get started.</div>}
               {gyms.map((gym, i) => (
                 <div key={gym.id} onClick={() => setSelectedGym(gym)}
                   style={{
@@ -727,6 +882,15 @@ export default function AdminPanel() {
                 ))}
                 {(selectedGym.trainers || []).length === 0 && <div style={{ color: "#555", fontSize: "0.85rem" }}>No trainers listed</div>}
               </div>
+
+              {/* Delete gym */}
+              <div style={{ marginTop: 20, paddingTop: 20, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+                <button onClick={() => deleteGym(selectedGym.id)}
+                  style={{ padding: "10px 20px", borderRadius: 10, cursor: "pointer", background: "rgba(231,76,60,0.1)", border: "1px solid rgba(231,76,60,0.25)", color: "#E74C3C", fontSize: "0.78rem", fontWeight: 700 }}>
+                  🗑 Delete Gym
+                </button>
+              </div>
+
               {(selectedGym.topExercises || []).length > 0 && (
                 <div style={{ marginTop: 14 }}>
                   <div style={{ fontSize: "0.7rem", color: "#666" }}>Top Exercises at this gym:</div>
