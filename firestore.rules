@@ -26,6 +26,10 @@ service cloud.firestore {
       allow read, write: if isSignedIn() && request.auth.uid == uid;
       allow read: if isAdmin();
     }
+    // collectionGroup query for admin activity feed
+    match /{path=**}/workouts/{workoutId} {
+      allow read: if isAdmin();
+    }
     match /users/{uid}/exercises/{exerciseId} {
       allow read, write: if isSignedIn() && request.auth.uid == uid;
       allow read: if isAdmin();
