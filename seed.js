@@ -665,6 +665,22 @@ const EXERCISES = [
   { group:'core',      sub:'deep_core',     equip:'functional_trainer', name:'Half-Kneeling Cable Chop',        desc:'One knee down, chop high to low. Anti-rotation through the hip.' },
   { group:'core',      sub:'deep_core',     equip:'functional_trainer', name:'Tall-Kneeling Cable Lift',        desc:'Both knees down, lift low to high. Core braced, no hip drive.' },
   { group:'core',      sub:'deep_core',     equip:'functional_trainer', name:'Cable Hip Flexor Knee Drive',     desc:'Ankle strap, drive the knee up like a sprint stride.' },
+  { group:'back',      sub:'lower_back',    equip:'functional_trainer', name:'Seated Cable Back Extension',    desc:'Sit at the low row, bar in hands. Hinge forward, return to upright.' },
+  { group:'back',      sub:'lower_back',    equip:'functional_trainer', name:'Cable Zercher Good Morning',     desc:'Low bar in elbow crooks. Hinge with a flat back, drive hips forward.' },
+  { group:'back',      sub:'lats',          equip:'functional_trainer', name:'Kneeling One-Arm Pulldown',      desc:'Half-kneel under a high pulley. Pull the handle down to your shoulder.' },
+  { group:'back',      sub:'rhomboids',     equip:'functional_trainer', name:'Cable Bent-Over Row',            desc:'Low bar, underhand grip, hinged over. Pull to stomach, elbows lead.' },
+  { group:'legs',      sub:'glutes',        equip:'functional_trainer', name:'Cable Deadlift',                 desc:'Low pulley, flat back. Hinge down, drive the floor away, squeeze glutes.' },
+  { group:'legs',      sub:'glutes',        equip:'functional_trainer', name:'Kneeling Cable Pull-Through',    desc:'Kneel facing away, rope between legs. Sit back, drive hips tall.' },
+  { group:'legs',      sub:'quads',         equip:'functional_trainer', name:'Cable Chair Squat',              desc:'Low bar at chest, lean back against the cable. Sit to 90°, pause, stand.' },
+  { group:'shoulders', sub:'front_delts',   equip:'functional_trainer', name:'Kneeling Cable Shoulder Press',  desc:'Kneel tall, handles at upper chest. Press straight up, lower slow.' },
+  { group:'shoulders', sub:'lateral_delts', equip:'functional_trainer', name:'Lean-Away Cable Lateral Raise',  desc:'Hold the frame and lean away. Raise the cable arm to shoulder height.' },
+  { group:'shoulders', sub:'rear_delts',    equip:'functional_trainer', name:'Bent-Over Single-Arm Cable Fly', desc:'Side-on to a low pulley, hinge over. Lift the handle out to the side.' },
+  { group:'arms',      sub:'forearms',      equip:'functional_trainer', name:'Behind-Back Cable Wrist Curl',   desc:'Low bar behind you, overhand grip. Curl only at the wrists. Go light.' },
+  { group:'arms',      sub:'forearms',      equip:'functional_trainer', name:'Cable Zottman Curl',             desc:'Low handle. Curl up palm up, rotate, lower palm down.' },
+  { group:'arms',      sub:'forearms',      equip:'functional_trainer', name:'Cable Radial Deviation',         desc:'Low handle, arm at side. Tilt your hand toward the thumb side.' },
+  { group:'arms',      sub:'forearms',      equip:'functional_trainer', name:'Cable Ulnar Deviation',          desc:'Low handle, arm at side. Tilt your hand toward the pinky side.' },
+  { group:'core',      sub:'obliques',      equip:'functional_trainer', name:'Side Plank Cable Row',           desc:'Side plank facing a low pulley. Row with the top hand, hips up.' },
+  { group:'core',      sub:'deep_core',     equip:'functional_trainer', name:'Cable Dead Bug',                 desc:'On your back, hold a low cable over chest. Extend one leg, back flat.' },
 ];
 
 // ─── SEED ─────────────────────────────────────────────────────────────────────
