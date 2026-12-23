@@ -1,5 +1,17 @@
+# Service account keys — match any case, any stray double extension
+serviceAccountKey.json
 serviceaccountkey.json
+serviceaccountkey.json.json
+*ervice*ccount*ey*.json
+diced-dcd86-firebase-adminsdk-*
+
 node_modules/
 .env
-diced-dcd86-firebase-adminsdk-*
-serviceaccountkey.json.json
+.firebase/
+.expo/
+
+# Local Netlify folder
+.netlify
+
+# Firebase emulator logs
+*-debug.log

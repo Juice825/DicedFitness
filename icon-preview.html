@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Diced — Icon Preview</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root { --red: #D91E18; --dark: #0a0a1a; --text: #ccc; --muted: #666; }
+*{box-sizing:border-box;margin:0;padding:0}
+body{ background:#0a0a1a; color:var(--text); font-family:'DM Sans',sans-serif; padding:40px 20px; }
+.wrap{ max-width:1100px; margin:0 auto; }
+h1{ color:var(--red); font-size:2rem; margin-bottom:6px; font-style:italic; }
+.subtitle{ color:var(--muted); font-size:0.9rem; margin-bottom:40px; }
+h2{ color:#FFF; font-size:1.1rem; margin-bottom:18px; letter-spacing:1px; }
+.concept{ background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:16px; padding:30px; margin-bottom:28px; }
+.sizes{ display:flex; align-items:flex-end; gap:24px; flex-wrap:wrap; }
+.size{ display:flex; flex-direction:column; align-items:center; }
+.size-label{ font-size:0.7rem; color:var(--muted); margin-top:8px; text-align:center; letter-spacing:1px; text-transform:uppercase; }
+.icon{ box-shadow:0 10px 40px rgba(0,0,0,0.6); }
+.icon.ios-lg{ width:180px; height:180px; border-radius:42px; }
+.icon.ios-md{ width:80px; height:80px; border-radius:18px; box-shadow:0 4px 12px rgba(0,0,0,0.5); }
+.icon.ios-sm{ width:40px; height:40px; border-radius:9px; box-shadow:0 2px 6px rgba(0,0,0,0.5); }
+.icon.android{ width:180px; height:180px; border-radius:50%; }
+.note{ color:var(--muted); font-size:0.85rem; margin-top:18px; line-height:1.6; }
+
+/* home screen mockup */
+.phone{ width:280px; height:520px; background:linear-gradient(135deg,#2c3e50,#34495e,#1a1a2e); border-radius:38px; padding:14px; box-shadow:0 20px 50px rgba(0,0,0,0.8); border:3px solid #0a0a1a; margin-top:30px; }
+.phone-inner{ background:linear-gradient(135deg,#8B0000,#2a0604,#0a0a1a); width:100%; height:100%; border-radius:28px; padding:20px; position:relative; overflow:hidden; }
+.statusbar{ display:flex; justify-content:space-between; color:#FFF; font-size:11px; font-weight:700; margin-bottom:20px; }
+.app-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+.app-item{ display:flex; flex-direction:column; align-items:center; gap:4px; }
+.app-icon-small{ width:52px; height:52px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 2px 6px rgba(0,0,0,0.3); overflow:hidden; }
+.app-name{ color:#FFF; font-size:9px; text-shadow:0 1px 2px rgba(0,0,0,0.5); }
+.fake-app{ background:rgba(255,255,255,0.15); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>DICED — Icon</h1>
+<div class="subtitle">Clean. Two red dice. Done.</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="dieRed" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E82C26"/>
+      <stop offset="60%" stop-color="#B8140E"/>
+      <stop offset="100%" stop-color="#7A0A06"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.4)"/>
+      <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+    </linearGradient>
+    <radialGradient id="bgGrad">
+      <stop offset="0%" stop-color="#1a1a2e"/>
+      <stop offset="100%" stop-color="#0a0a1a"/>
+    </radialGradient>
+
+    <symbol id="die5" viewBox="0 0 100 100">
+      <rect x="2" y="2" width="96" height="96" rx="20" fill="url(#dieRed)"/>
+      <rect x="8" y="6" width="60" height="20" rx="10" fill="url(#shine)" opacity="0.6"/>
+      <circle cx="28" cy="28" r="7" fill="#fff"/>
+      <circle cx="72" cy="28" r="7" fill="#fff"/>
+      <circle cx="50" cy="50" r="7" fill="#fff"/>
+      <circle cx="28" cy="72" r="7" fill="#fff"/>
+      <circle cx="72" cy="72" r="7" fill="#fff"/>
+    </symbol>
+
+    <symbol id="die3" viewBox="0 0 100 100">
+      <rect x="2" y="2" width="96" height="96" rx="20" fill="url(#dieRed)"/>
+      <rect x="8" y="6" width="60" height="20" rx="10" fill="url(#shine)" opacity="0.6"/>
+      <circle cx="28" cy="28" r="7" fill="#fff"/>
+      <circle cx="50" cy="50" r="7" fill="#fff"/>
+      <circle cx="72" cy="72" r="7" fill="#fff"/>
+    </symbol>
+
+    <!-- Big centered two-dice composition, filling most of the canvas -->
+    <symbol id="twoDice" viewBox="0 0 180 180">
+      <g transform="translate(14 26) rotate(-14 45 45)">
+        <use href="#die5" width="90" height="90"/>
+      </g>
+      <g transform="translate(78 64) rotate(12 45 45)">
+        <use href="#die3" width="92" height="92"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="concept" style="border:2px solid rgba(217,30,24,0.4)">
+  <h2 style="color:var(--red)">★ Final — Two Red Dice</h2>
+  <div class="sizes">
+    <div class="size">
+      <svg class="icon ios-lg" viewBox="0 0 180 180">
+        <rect width="180" height="180" rx="42" fill="url(#bgGrad)"/>
+        <use href="#twoDice" width="180" height="180"/>
+      </svg>
+      <div class="size-label">iPhone 180×180</div>
+    </div>
+    <div class="size">
+      <svg class="icon ios-md" viewBox="0 0 180 180">
+        <rect width="180" height="180" rx="42" fill="url(#bgGrad)"/>
+        <use href="#twoDice" width="180" height="180"/>
+      </svg>
+      <div class="size-label">Small</div>
+    </div>
+    <div class="size">
+      <svg class="icon ios-sm" viewBox="0 0 180 180">
+        <rect width="180" height="180" rx="42" fill="url(#bgGrad)"/>
+        <use href="#twoDice" width="180" height="180"/>
+      </svg>
+      <div class="size-label">Settings</div>
+    </div>
+    <div class="size">
+      <svg class="icon android" viewBox="0 0 180 180">
+        <rect width="180" height="180" rx="90" fill="url(#bgGrad)"/>
+        <use href="#twoDice" width="180" height="180"/>
+      </svg>
+      <div class="size-label">Android Round</div>
+    </div>
+  </div>
+  <p class="note">No text. The phone OS renders "Diced" under the icon automatically. Dice are the hero. Scales cleanly from home screen to settings.</p>
+</div>
+
+<!-- home screen mockup -->
+<h2>On the home screen</h2>
+<div class="phone">
+  <div class="phone-inner">
+    <div class="statusbar"><span>9:41</span><span>📶 📡 🔋</span></div>
+    <div class="app-grid">
+      <div class="app-item"><div class="app-icon-small fake-app">📷</div><div class="app-name">Camera</div></div>
+      <div class="app-item"><div class="app-icon-small fake-app">📱</div><div class="app-name">Phone</div></div>
+      <div class="app-item"><div class="app-icon-small fake-app">💬</div><div class="app-name">Messages</div></div>
+      <div class="app-item"><div class="app-icon-small fake-app">📧</div><div class="app-name">Mail</div></div>
+      <div class="app-item"><div class="app-icon-small fake-app">🎵</div><div class="app-name">Music</div></div>
+      <div class="app-item"><div class="app-icon-small fake-app">🗓️</div><div class="app-name">Calendar</div></div>
+      <div class="app-item"><div class="app-icon-small fake-app">🏃</div><div class="app-name">Fitness</div></div>
+      <div class="app-item">
+        <div class="app-icon-small">
+          <svg viewBox="0 0 180 180" width="52" height="52">
+            <rect width="180" height="180" rx="42" fill="url(#bgGrad)"/>
+            <use href="#twoDice" width="180" height="180"/>
+          </svg>
+        </div>
+        <div class="app-name" style="color:#FFF; font-weight:700">Diced</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="margin-top:40px; text-align:center; color:var(--muted); font-size:0.9rem">
+  Like it? Say the word and I'll generate the real PNGs and wire them up.
+</div>
+</div>
+</body>
+</html>

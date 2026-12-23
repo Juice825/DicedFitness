@@ -1,0 +1,4 @@
+# Publish only the website. Without this, Netlify serves the whole repo folder,
+# including app source and any untracked key files in a manual deploy.
+[build]
+  publish = "public"

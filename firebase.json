@@ -1,22 +1,9 @@
 {
   "hosting": {
-    "public": ".",
+    "public": "public",
     "ignore": [
-      "firebase.json",
       "**/.*",
-      "**/node_modules/**",
-      "App.js",
-      "index.js",
-      "firebase.js",
-      "firebase-web.js",
-      "seed.js",
-      "seed-admin.js",
-      "new_exercises.js",
-      "**/package*.json",
-      "**/app.json",
-      "**/*-firebase-adminsdk-*.json",
-      "firestore.rules",
-      "firestore.indexes.json"
+      "**/node_modules/**"
     ],
     "rewrites": [
       { "source": "/dashboard", "destination": "/dashboard.html" }
@@ -39,6 +26,10 @@
       }
     ],
     "cleanUrls": true
+  },
+  "emulators": {
+    "firestore": { "port": 8080 },
+    "ui": { "enabled": false }
   },
   "firestore": {
     "rules": "firestore.rules",
