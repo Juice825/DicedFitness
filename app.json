@@ -24,7 +24,8 @@
     },
     "platforms": ["ios", "android"],
     "plugins": [
-      "expo-asset"
+      "expo-asset",
+      "expo-font"
     ],
     "extra": {
       "eas": {

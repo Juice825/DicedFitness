@@ -1,12 +1,20 @@
 // Diced Fitness — React Native (migrated from dice_fitness_v5.jsx)
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
-  View, Text, TouchableOpacity, ScrollView, TextInput,
-  SafeAreaView, Animated, KeyboardAvoidingView, Platform, Alert,
-  ActivityIndicator,
+  View, Pressable, ScrollView, TextInput, SafeAreaView, KeyboardAvoidingView,
+  Platform, Alert, ActivityIndicator, StatusBar as NativeStatusBar,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import { Rubik_500Medium } from '@expo-google-fonts/rubik/500Medium';
+import { Rubik_700Bold } from '@expo-google-fonts/rubik/700Bold';
+import { Rubik_900Black } from '@expo-google-fonts/rubik/900Black';
+import { SedgwickAveDisplay_400Regular } from '@expo-google-fonts/sedgwick-ave-display/400Regular';
+import { C, F, R, GROUP_COLORS, callRoll } from './theme';
+import {
+  T, Tag, BrickWall, SprayArt, Icon, Die, DiceRow, Pop, PipBurst, PushButton, Chip, Segments, RangePicker,
+  IconButton, TextButton, Header, Panel, Section, Bar, Stat, TimerRing,
+} from './ui';
 import { auth, db } from './firebase';
 import {
   onAuthStateChanged, signInWithEmailAndPassword,
@@ -23,40 +31,40 @@ import {
 // BODY PART CONFIG
 // ============================================================
 const BODY_PART_CONFIG = [
-  { id:"chest", label:"Chest", icon:"💪", color:"#E74C3C", subs:[
+  { id:"chest", label:"Chest", icon:"💪", color:GROUP_COLORS.chest, subs:[
     { id:"upper_chest", label:"Upper Chest" }, { id:"mid_chest", label:"Mid Chest" },
     { id:"lower_chest", label:"Lower Chest" }, { id:"inner_chest", label:"Inner Chest" },
   ]},
-  { id:"back", label:"Back", icon:"🔙", color:"#3498DB", subs:[
+  { id:"back", label:"Back", icon:"🔙", color:GROUP_COLORS.back, subs:[
     { id:"lats", label:"Lats" }, { id:"rhomboids", label:"Rhomboids" }, { id:"lower_back", label:"Lower Back" },
   ]},
-  { id:"shoulders", label:"Shoulders", icon:"🏔️", color:"#9B59B6", subs:[
+  { id:"shoulders", label:"Shoulders", icon:"🏔️", color:GROUP_COLORS.shoulders, subs:[
     { id:"front_delts", label:"Front Delts" }, { id:"lateral_delts", label:"Lateral Delts" },
     { id:"rear_delts", label:"Rear Delts" }, { id:"traps", label:"Traps" },
   ]},
-  { id:"arms", label:"Arms", icon:"💪", color:"#E67E22", subs:[
+  { id:"arms", label:"Arms", icon:"💪", color:GROUP_COLORS.arms, subs:[
     { id:"biceps", label:"Biceps" }, { id:"triceps", label:"Triceps" }, { id:"forearms", label:"Forearms" },
   ]},
-  { id:"legs", label:"Legs", icon:"🦵", color:"#2ECC71", subs:[
+  { id:"legs", label:"Legs", icon:"🦵", color:GROUP_COLORS.legs, subs:[
     { id:"quads", label:"Quads" }, { id:"hamstrings", label:"Hamstrings" },
     { id:"glutes", label:"Glutes" }, { id:"calves", label:"Calves" }, { id:"inner_thigh", label:"Inner Thigh" },
   ]},
-  { id:"core", label:"Core", icon:"🔥", color:"#F39C12", subs:[
+  { id:"core", label:"Core", icon:"🔥", color:GROUP_COLORS.core, subs:[
     { id:"upper_abs", label:"Upper Abs" }, { id:"lower_abs", label:"Lower Abs" },
     { id:"obliques", label:"Obliques" }, { id:"deep_core", label:"Deep Core" },
   ]},
 ];
 
 const STRENGTH_SPLITS = [
-  { id:'push',   label:'Push',      icon:'💥', color:'#E74C3C', tagline:'Chest · Front/Side Delts · Triceps' },
-  { id:'pull',   label:'Pull',      icon:'🎣', color:'#3498DB', tagline:'Back · Rear Delts · Biceps · Forearms' },
-  { id:'legs',   label:'Legs',      icon:'🦵', color:'#2ECC71', tagline:'Quads · Hams · Glutes · Calves · Inner Thigh' },
-  { id:'upper',  label:'Upper',     icon:'💪', color:'#9B59B6', tagline:'Chest + Back + Shoulders + Arms' },
-  { id:'lower',  label:'Lower',     icon:'🏋️', color:'#E67E22', tagline:'Legs + Core' },
-  { id:'arms',   label:'Arms',      icon:'🦾', color:'#F39C12', tagline:'Biceps · Triceps · Forearms' },
-  { id:'core',   label:'Core',      icon:'🔥', color:'#F1C40F', tagline:'Abs · Obliques · Deep Core' },
-  { id:'full',   label:'Full Body', icon:'🌟', color:'#FF6B35', tagline:'Hit everything' },
-  { id:'custom', label:'Custom',    icon:'🎯', color:'#95A5A6', tagline:'Choose your own muscles' },
+  { id:'push',   label:'Push',      tagline:'Chest, front and side delts, triceps' },
+  { id:'pull',   label:'Pull',      tagline:'Back, rear delts, biceps, forearms' },
+  { id:'legs',   label:'Legs',      tagline:'Quads, hamstrings, glutes, calves, inner thigh' },
+  { id:'upper',  label:'Upper',     tagline:'Chest, back, shoulders, arms' },
+  { id:'lower',  label:'Lower',     tagline:'Legs and core' },
+  { id:'arms',   label:'Arms',      tagline:'Biceps, triceps, forearms' },
+  { id:'core',   label:'Core',      tagline:'Abs, obliques, deep core' },
+  { id:'full',   label:'Full body', tagline:'Hit everything' },
+  { id:'custom', label:'Custom',    tagline:'Choose your own muscles below' },
 ];
 
 const SPLIT_SUBS = {
@@ -70,29 +78,31 @@ const SPLIT_SUBS = {
   full:  { chest:['upper_chest','mid_chest','lower_chest','inner_chest'], back:['lats','rhomboids','lower_back'], shoulders:['front_delts','lateral_delts','rear_delts','traps'], arms:['biceps','triceps','forearms'], legs:['quads','hamstrings','glutes','calves','inner_thigh'], core:['upper_abs','lower_abs','obliques','deep_core'] },
 };
 
+// Icons are MaterialCommunityIcons names. Labels are matched against gym equipment
+// in Firestore (see saveWorkoutToFirestore), so don't reword them.
 const EQUIP = [
-  { id:"dumbbells",          label:"Dumbbells",     icon:"🏋️" },
-  { id:"barbell",            label:"Barbell",        icon:"🥇" },
-  { id:"functional_trainer", label:"Cable Machine",  icon:"⚙️" },
-  { id:"smith_machine",      label:"Smith Machine",  icon:"🔩" },
-  { id:"kettlebell",         label:"Kettlebell",     icon:"🫙" },
-  { id:"bands",              label:"Bands",          icon:"🎗️" },
-  { id:"bodyweight",         label:"Bodyweight",     icon:"🤸" },
+  { id:"dumbbells",          label:"Dumbbells",     icon:"dumbbell" },
+  { id:"barbell",            label:"Barbell",       icon:"weight-lifter" },
+  { id:"functional_trainer", label:"Cable Machine", icon:"cable-data" },
+  { id:"smith_machine",      label:"Smith Machine", icon:"human-handsup" },
+  { id:"kettlebell",         label:"Kettlebell",    icon:"kettlebell" },
+  { id:"bands",              label:"Bands",         icon:"sine-wave" },
+  { id:"bodyweight",         label:"Bodyweight",    icon:"gymnastics" },
 ];
 
 // ============================================================
 // HIIT EXERCISE POOL
 // ============================================================
 const HIIT_CATEGORIES = [
-  { id: "no_machine", label: "No Machine", icon: "🤸", color: "#2ECC71" },
-  { id: "outdoor_run", label: "Outdoor Run", icon: "🌳", color: "#27AE60" },
-  { id: "treadmill", label: "Treadmill", icon: "🏃", color: "#3498DB" },
-  { id: "elliptical", label: "Elliptical", icon: "🔄", color: "#9B59B6" },
-  { id: "rower", label: "Rower", icon: "🚣", color: "#E67E22" },
-  { id: "bike", label: "Bike", icon: "🚴", color: "#1ABC9C" },
-  { id: "stairmaster", label: "Stairmaster", icon: "🪜", color: "#E74C3C" },
-  { id: "battle_ropes", label: "Battle Ropes", icon: "🪢", color: "#F39C12" },
-  { id: "kettlebell", label: "Kettlebell", icon: "🫙", color: "#E67E22" },
+  { id: "no_machine", label: "No Machine", icon: "gymnastics" },
+  { id: "outdoor_run", label: "Outdoor Run", icon: "pine-tree" },
+  { id: "treadmill", label: "Treadmill", icon: "run-fast" },
+  { id: "elliptical", label: "Elliptical", icon: "ski-cross-country" },
+  { id: "rower", label: "Rower", icon: "rowing" },
+  { id: "bike", label: "Bike", icon: "bike" },
+  { id: "stairmaster", label: "Stairmaster", icon: "stairs-up" },
+  { id: "battle_ropes", label: "Battle Ropes", icon: "sine-wave" },
+  { id: "kettlebell", label: "Kettlebell", icon: "kettlebell" },
 ];
 
 const HIIT_EXERCISES = [
@@ -142,136 +152,18 @@ const HIIT_EXERCISES = [
   { name: "Kettlebell Clean & Press", desc: "Clean to rack position then press overhead", group: "shoulders", sub: "front_delts", equip: "kettlebell", cat: "kettlebell" },
 ];
 
-// ============================================================
-// DICE FACE COMPONENT
-// ============================================================
-const DiceFace = ({ value, size = 66, rolling = false }) => {
-  const dots = {
-    1: [[50,50]],
-    2: [[25,25],[75,75]],
-    3: [[25,25],[50,50],[75,75]],
-    4: [[25,25],[75,25],[25,75],[75,75]],
-    5: [[25,25],[75,25],[50,50],[25,75],[75,75]],
-    6: [[25,25],[75,25],[25,50],[75,50],[25,75],[75,75]],
-  }[value] || [];
-  const dotSize = size * 0.19;
-  return (
-    <LinearGradient
-      colors={rolling ? ['#FF4400', '#AA0000'] : ['#EE0000', '#880000']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={{
-        width: size, height: size,
-        borderRadius: size * 0.17,
-        borderWidth: 2.5,
-        borderColor: '#600',
-        flexShrink: 0,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.4,
-        shadowRadius: 6,
-        elevation: 6,
-      }}
-    >
-      {dots.map(([x, y], i) => (
-        <View key={i} style={{
-          position: 'absolute',
-          left: (x / 100) * size - dotSize / 2,
-          top: (y / 100) * size - dotSize / 2,
-          width: dotSize,
-          height: dotSize,
-          borderRadius: dotSize / 2,
-          backgroundColor: '#FFF',
-        }} />
-      ))}
-    </LinearGradient>
-  );
-};
+const rollDie = () => Math.floor(Math.random() * 6) + 1;
+const fmtTime = (secs) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+const fmtWeight = (w) => (w === 'BW' ? 'Bodyweight' : `${w} lbs`);
+const toSavedLog = (log) => log.map(e => ({
+  name: e.name, sub: e.sub, group: e.group, equip: e.equip || null, reps: e.reps, weight: e.weight || null,
+}));
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // ============================================================
-// SHARED COMPONENTS
+// HISTORY LOG
 // ============================================================
-const SL = ({ children }) => (
-  <Text style={{ fontSize: 11, letterSpacing: 2.5, color: '#FF6B35', marginBottom: 7, fontWeight: '800', textTransform: 'uppercase' }}>
-    {children}
-  </Text>
-);
-
-const Btn = ({ on, click, children }) => (
-  <TouchableOpacity onPress={click} style={{
-    flex: 1, minWidth: 90, padding: 10, borderRadius: 10,
-    borderWidth: on ? 2 : 2,
-    borderColor: on ? '#FF6B35' : 'rgba(255,255,255,0.08)',
-    backgroundColor: on ? 'rgba(255,107,53,0.12)' : 'rgba(255,255,255,0.03)',
-    alignItems: 'center', justifyContent: 'center', flexDirection: 'row',
-  }}>
-    <Text style={{ fontSize: 13, fontWeight: '600', color: on ? '#FF6B35' : '#666' }}>{children}</Text>
-  </TouchableOpacity>
-);
-
-const SmBtn = ({ on, click, children }) => (
-  <TouchableOpacity onPress={click} style={{
-    flex: 1, paddingVertical: 10, borderRadius: 9,
-    borderWidth: 2,
-    borderColor: on ? '#FF6B35' : 'rgba(255,255,255,0.06)',
-    backgroundColor: on ? 'rgba(255,107,53,0.12)' : 'rgba(255,255,255,0.02)',
-    alignItems: 'center',
-  }}>
-    <Text style={{ fontSize: 14, fontWeight: '700', color: on ? '#FF6B35' : '#666' }}>{children}</Text>
-  </TouchableOpacity>
-);
-
-const BtnFull = ({ outline, click, children }) => {
-  if (outline) {
-    return (
-      <TouchableOpacity onPress={click} style={{
-        flex: 1, padding: 14, borderRadius: 12,
-        borderWidth: 2, borderColor: 'rgba(255,255,255,0.1)',
-        backgroundColor: 'transparent', alignItems: 'center',
-      }}>
-        <Text style={{ fontSize: 13, fontWeight: '700', color: '#999' }}>{children}</Text>
-      </TouchableOpacity>
-    );
-  }
-  return (
-    <TouchableOpacity onPress={click} style={{ flex: 1, borderRadius: 12, overflow: 'hidden' }}>
-      <LinearGradient colors={['#FF6B35', '#FF2D2D']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-        style={{ padding: 14, alignItems: 'center' }}>
-        <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFF' }}>{children}</Text>
-      </LinearGradient>
-    </TouchableOpacity>
-  );
-};
-
-const RangePicker = ({ min, max, setMin, setMax, options }) => (
-  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-    <Text style={{ color: '#888', fontSize: 12 }}>Min</Text>
-    <View style={{ flexDirection: 'row', gap: 3 }}>
-      {options.map(n => (
-        <TouchableOpacity key={n} onPress={() => { setMin(n); if (n > max) setMax(n); }}
-          style={{ width: 34, height: 34, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
-            borderColor: min === n ? '#FF6B35' : 'rgba(255,255,255,0.06)',
-            backgroundColor: min === n ? 'rgba(255,107,53,0.12)' : 'rgba(255,255,255,0.02)' }}>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: min === n ? '#FF6B35' : '#666' }}>{n}</Text>
-        </TouchableOpacity>
-      ))}
-    </View>
-    <Text style={{ color: '#555' }}>—</Text>
-    <Text style={{ color: '#888', fontSize: 12 }}>Max</Text>
-    <View style={{ flexDirection: 'row', gap: 3 }}>
-      {options.map(n => (
-        <TouchableOpacity key={n} onPress={() => { setMax(n); if (n < min) setMin(n); }}
-          style={{ width: 34, height: 34, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
-            borderColor: max === n ? '#FF6B35' : 'rgba(255,255,255,0.06)',
-            backgroundColor: max === n ? 'rgba(255,107,53,0.12)' : 'rgba(255,255,255,0.02)' }}>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: max === n ? '#FF6B35' : '#666' }}>{n}</Text>
-        </TouchableOpacity>
-      ))}
-    </View>
-  </View>
-);
-
-const HistoryLogExpander = ({ log, getSL, getGC }) => {
+const HistoryLogExpander = ({ log, isHiit, getSL, getGC }) => {
   const [open, setOpen] = useState(false);
   if (!log || log.length === 0) return null;
   const groups = [];
@@ -285,38 +177,115 @@ const HistoryLogExpander = ({ log, getSL, getGC }) => {
   });
   return (
     <View>
-      <TouchableOpacity onPress={() => setOpen(!open)}
-        style={{ paddingVertical: 6, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
-        <Text style={{ fontSize: 10, color: '#888', letterSpacing: 1 }}>{open ? 'HIDE' : 'VIEW'} EXERCISE LOG</Text>
-        <Text style={{ fontSize: 10, color: '#666' }}>{open ? '▲' : '▼'}</Text>
-      </TouchableOpacity>
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }}
+        style={{ minHeight: 44, alignItems: 'center', flexDirection: 'row', gap: 4 }}>
+        <T style={{ fontFamily: F.bold }}>{open ? 'Hide exercises' : 'Show exercises'}</T>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={22} />
+      </Pressable>
       {open && (
-        <View style={{ marginTop: 6 }}>
-          {groups.map((g, gi) => {
-            const color = getGC(g.group);
-            return (
-              <View key={gi} style={{ marginBottom: 8 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-                  <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color }} />
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#DDD' }}>{g.name}</Text>
-                  <Text style={{ fontSize: 9, color: '#555' }}>{getSL(g.sub)}</Text>
-                </View>
+        <View style={{ marginTop: 4, gap: 14 }}>
+          {groups.map((g, gi) => (
+            <View key={gi} style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ width: 10, height: 10, borderRadius: 5, marginTop: 5, backgroundColor: getGC(g.group) }} />
+              <View style={{ flex: 1 }}>
+                <T style={{ fontFamily: F.bold }}>{g.name}</T>
+                <T v="small" style={{ marginBottom: 2 }}>{getSL(g.sub)}</T>
                 {g.sets.map((s, si) => (
-                  <View key={si} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 10, marginBottom: 1 }}>
-                    <Text style={{ fontSize: 9, color: '#555', minWidth: 12 }}>{si + 1}.</Text>
-                    <Text style={{ fontSize: 11, color: '#AAA' }}>
-                      {s.reps} reps{s.weight ? ` @ ${s.weight === 'BW' ? 'BW' : s.weight + ' lbs'}` : ''}
-                    </Text>
-                  </View>
+                  <T key={si} v="small" color={C.text}>
+                    {isHiit ? `${s.reps} seconds` : plural(s.reps, 'rep')}{s.weight ? ` at ${fmtWeight(s.weight).toLowerCase()}` : ''}
+                  </T>
                 ))}
               </View>
-            );
-          })}
+            </View>
+          ))}
         </View>
       )}
     </View>
   );
 };
+
+// ============================================================
+// HOME PIECES
+// ============================================================
+const HERO_COLORS = [GROUP_COLORS.core, GROUP_COLORS.back, GROUP_COLORS.chest, GROUP_COLORS.legs, GROUP_COLORS.shoulders, GROUP_COLORS.arms];
+
+// Dice you can roll just for fun. Each roll gets its table call and a new tray color.
+const DiceTray = ({ height = 270 }) => {
+  const [vals, setVals] = useState([5, 6]);
+  const [rolling, setRolling] = useState(false);
+  const [rolls, setRolls] = useState(0);
+  const timer = useRef(null);
+  useEffect(() => () => clearInterval(timer.current), []);
+  const roll = () => {
+    if (rolling) return;
+    setRolling(true);
+    let n = 0;
+    timer.current = setInterval(() => {
+      setVals([rollDie(), rollDie()]);
+      n += 1;
+      if (n >= 14) {
+        clearInterval(timer.current);
+        setRolling(false);
+        setRolls(r => r + 1);
+      }
+    }, 70);
+  };
+  return (
+    <Pressable onPress={roll} accessibilityRole="button" accessibilityLabel="Roll the dice for fun"
+      style={{ height, borderRadius: R.tray, backgroundColor: HERO_COLORS[rolls % HERO_COLORS.length],
+        alignItems: 'center', justifyContent: 'center', gap: 26, padding: 20 }}>
+      <SprayArt on={HERO_COLORS[rolls % HERO_COLORS.length]} />
+      <DiceRow values={vals} size={104} rolling={rolling} />
+      <Pop key={rolls}>
+        <Tag center size={42} block={C.red} style={{ opacity: rolling ? 0 : 1 }}>
+          {rolls === 0 ? 'Tap to roll' : callRoll(vals)}
+        </Tag>
+      </Pop>
+    </Pressable>
+  );
+};
+
+const WeekStrip = ({ workoutHistory }) => {
+  const now = new Date();
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const days = Array.from({ length: 7 }, (_, i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i));
+  const sameDay = (a, b) => a && a.toDateString() === b.toDateString();
+  const byDay = days.map(d => workoutHistory.filter(w => sameDay(parseDate(w.date || ''), d)));
+  const count = byDay.reduce((a, list) => a + list.length, 0);
+  return (
+    <Panel>
+      <T v="strong" style={{ marginBottom: 14 }}>
+        {count === 0 ? 'No workouts yet this week' : `${plural(count, 'workout')} this week`}
+      </T>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        {days.map((d, i) => {
+          // The pip takes the color of that day's most-worked muscle.
+          const top = byDay[i].flatMap(w => w.muscles || []).sort((a, b) => b.reps - a.reps)[0];
+          const hit = byDay[i].length > 0;
+          const today = sameDay(d, now);
+          return (
+            <View key={i} accessible style={{ alignItems: 'center', gap: 6 }}
+              accessibilityLabel={`${d.toLocaleDateString('en-US', { weekday: 'long' })}, ${hit ? 'worked out' : 'no workout'}`}>
+              <View style={{ width: 32, height: 32, borderRadius: 16,
+                backgroundColor: hit ? (GROUP_COLORS[top?.id] || C.yellow) : C.raised,
+                borderWidth: today ? 3 : 0, borderColor: '#FFF' }} />
+              <T v="small" color={today ? C.text : C.muted}>{['M', 'T', 'W', 'T', 'F', 'S', 'S'][i]}</T>
+            </View>
+          );
+        })}
+      </View>
+    </Panel>
+  );
+};
+
+const HomeTile = ({ icon, title, sub, onPress }) => (
+  <Pressable onPress={onPress} accessibilityRole="button"
+    style={({ pressed }) => ({ flex: 1, backgroundColor: C.surface, borderRadius: R.panel, padding: 18, opacity: pressed ? 0.75 : 1 })}>
+    <Icon name={icon} size={28} />
+    <T v="strong" style={{ marginTop: 12 }}>{title}</T>
+    <T v="small">{sub}</T>
+  </Pressable>
+);
 
 // ============================================================
 // BODY HEATMAP
@@ -372,65 +341,24 @@ const BodyHeatmap = ({ workoutHistory }) => {
   };
 
   return (
-    <View style={{ backgroundColor: 'rgba(255,255,255,0.02)',
-      borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)', padding: 16, marginBottom: 16 }}>
-      <Text style={{ fontSize: 10, letterSpacing: 2, color: '#FF6B35', fontWeight: '800',
-        textTransform: 'uppercase', marginBottom: 14, textAlign: 'center' }}>Muscle Status</Text>
-
-      <View style={{ gap: 6 }}>
+    <Section title="Muscle status">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {BODY_PART_CONFIG.map((g) => {
           const days = getDays(g.id);
-          const color = g.color;
           const isHot = days !== null && days <= 3;
-          const statusText = days === null ? null
-            : days === 0 ? 'hit today'
-            : days === 1 ? 'hit yesterday'
-            : days <= 3 ? `hit ${days} days ago`
-            : null;
-          const snark = (!isHot)
-            ? SNARKY_COLD[Math.abs(g.id.charCodeAt(0) + g.id.charCodeAt(g.id.length - 1)) % SNARKY_COLD.length]
-            : null;
-
+          const when = days === null ? 'Not hit yet' : days === 0 ? 'Hit today' : days === 1 ? 'Hit yesterday' : `${days} days ago`;
+          const snark = SNARKY_COLD[Math.abs(g.id.charCodeAt(0) + g.id.charCodeAt(g.id.length - 1)) % SNARKY_COLD.length];
           return (
-            <View key={g.id} style={{
-              flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-              paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10,
-              backgroundColor: isHot ? color + '12' : 'rgba(255,255,255,0.02)',
-              borderWidth: 1,
-              borderColor: isHot ? color + '35' : 'rgba(255,255,255,0.05)',
-            }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Text style={{ fontSize: 18 }}>{g.icon}</Text>
-                <View>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: isHot ? color : '#666' }}>{g.label}</Text>
-                  {isHot && statusText && (
-                    <Text style={{ fontSize: 11, color: color, fontWeight: '600', marginTop: 1 }}>{statusText}</Text>
-                  )}
-                  {!isHot && (
-                    <Text style={{ fontSize: 11, color: '#555', fontStyle: 'italic', marginTop: 1 }}>{snark}</Text>
-                  )}
-                </View>
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                {isHot ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color,
-                      shadowColor: color, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.8, shadowRadius: 4 }} />
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: color }}>
-                      {days === 0 ? 'FRESH' : days === 1 ? 'WARM' : days === 2 ? 'COOLING' : 'FADING'}
-                    </Text>
-                  </View>
-                ) : (
-                  <Text style={{ fontSize: 11, color: '#444', fontWeight: '600' }}>
-                    {days === null ? '—' : `${days}d ago`}
-                  </Text>
-                )}
-              </View>
+            <View key={g.id} style={{ flexBasis: '47%', flexGrow: 1, minHeight: 104, borderRadius: R.panel, padding: 16,
+              backgroundColor: isHot ? g.color : C.surface }}>
+              <T v="heading" color={isHot ? C.ink : C.text}>{g.label}</T>
+              <T v="small" color={isHot ? C.ink : C.text}>{when}</T>
+              {!isHot && <T v="small" style={{ marginTop: 4 }}>{snark}</T>}
             </View>
           );
         })}
       </View>
-    </View>
+    </Section>
   );
 };
 
@@ -438,6 +366,10 @@ const BodyHeatmap = ({ workoutHistory }) => {
 // MAIN APP
 // ============================================================
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts({
+    Rubik_500Medium, Rubik_700Bold, Rubik_900Black, SedgwickAveDisplay_400Regular,
+  });
+
   // Auth state
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -475,7 +407,6 @@ export default function App() {
   const [log, setLog] = useState([]);
   const [skipLog, setSkipLog] = useState([]);
   const [done, setDone] = useState(false);
-  const [showInfo, setShowInfo] = useState(false);
   const [currentDiceCount, setCurrentDiceCount] = useState(2);
   const [selectedWeight, setSelectedWeight] = useState(null);
   const [customExercises, setCustomExercises] = useState([]);
@@ -505,38 +436,6 @@ export default function App() {
   const [addDesc, setAddDesc] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [addSuccess, setAddSuccess] = useState('');
-
-  // Animations
-  const floatAnim = useRef(new Animated.Value(0)).current;
-  const shakeAnim = useRef(new Animated.Value(0)).current;
-  const shakeRef = useRef(null);
-
-  useEffect(() => {
-    const anim = Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatAnim, { toValue: -8, duration: 1500, useNativeDriver: true }),
-        Animated.timing(floatAnim, { toValue: 0, duration: 1500, useNativeDriver: true }),
-      ])
-    );
-    anim.start();
-    return () => anim.stop();
-  }, []);
-
-  useEffect(() => {
-    if (rolling) {
-      shakeRef.current = Animated.loop(
-        Animated.sequence([
-          Animated.timing(shakeAnim, { toValue: 1, duration: 50, useNativeDriver: true }),
-          Animated.timing(shakeAnim, { toValue: -1, duration: 50, useNativeDriver: true }),
-          Animated.timing(shakeAnim, { toValue: 0, duration: 50, useNativeDriver: true }),
-        ])
-      );
-      shakeRef.current.start();
-    } else {
-      shakeRef.current?.stop();
-      shakeAnim.setValue(0);
-    }
-  }, [rolling]);
 
   // Shared exercises are loaded inside loadUserData after auth
 
@@ -721,9 +620,9 @@ export default function App() {
     setWorkoutHistory(list);
   };
 
-  const saveWorkoutToFirestore = async (workout) => {
+  const saveWorkoutToFirestore = async ({ id, ...workout }) => {
     if (!user) return;
-    await addDoc(collection(db, 'users', user.uid, 'workouts'), {
+    await setDoc(doc(db, 'users', user.uid, 'workouts', id), {
       ...workout,
       createdAt: serverTimestamp(),
     });
@@ -853,6 +752,7 @@ export default function App() {
   const rotTargetRef = useRef(0);
   const totalRollsRef = useRef(0);
   const totalRepsRef = useRef(0);
+  const savedWorkoutIdRef = useRef(null);
   const recentPicksRef = useRef([]);
   const recentHiitPicksRef = useRef([]);
 
@@ -922,7 +822,7 @@ export default function App() {
   }, []);
 
   const animateDice = useCallback((dc, onComplete) => {
-    setRolling(true); setShowInfo(false);
+    setRolling(true);
     setCurrentDiceCount(dc);
     let count = 0;
     const iv = setInterval(() => {
@@ -948,7 +848,7 @@ export default function App() {
 
     if (!currentEx || currentRL <= 0) {
       // New exercise needed: show options WITHOUT rolling — dice rolls after pick
-      setShowInfo(false); setOptions(null);
+      setOptions(null);
       setCurrentDiceCount(dc);
       const opts = workoutMode === 'hiit'
         ? pickHiitOptions(currentEx?.name)
@@ -963,7 +863,7 @@ export default function App() {
     }
 
     // Subsequent round within same exercise — animate dice now
-    setShowInfo(false); setOptions(null);
+    setOptions(null);
     animateDice(dc, (sum) => {
       const reps = workoutMode === 'hiit' ? sum * 5 : sum;
       rollsLeftRef.current = currentRL - 1;
@@ -984,12 +884,17 @@ export default function App() {
 
   const applyWeight = (w) => {
     setSelectedWeight(w);
-    setLog(p => {
-      if (p.length === 0) return p;
-      const copy = [...p];
-      copy[copy.length - 1] = { ...copy[copy.length - 1], weight: w };
-      return copy;
-    });
+    if (log.length === 0) return;
+    const newLog = [...log.slice(0, -1), { ...log[log.length - 1], weight: w }];
+    setLog(newLog);
+    // The workout is saved on the final roll, before its weight can be entered,
+    // so later changes have to update the saved copy too.
+    const id = savedWorkoutIdRef.current;
+    if (!done || !id || !user) return;
+    const savedLog = toSavedLog(newLog);
+    setWorkoutHistory(prev => prev.map(h => (h.id === id ? { ...h, log: savedLog } : h)));
+    updateDoc(doc(db, 'users', user.uid, 'workouts', id), { log: savedLog })
+      .catch(e => console.error('[Diced] Failed to save last set weight:', e.code, e.message));
   };
 
   const selectExercise = (opt) => {
@@ -1023,7 +928,7 @@ export default function App() {
   const reset = () => {
     setTotalRolls(0); setTotalReps(0); setLog([]); setSkipLog([]); setCurEx(null); setOptions(null);
     setRollsLeft(0); setRotTarget(0); setDone(false); setDiceVals(Array(numDice).fill(1));
-    setShowInfo(false); setCurrentDiceCount(numDice); setSelectedWeight(null);
+    setCurrentDiceCount(numDice); setSelectedWeight(null);
     rollsLeftRef.current = 0; curExRef.current = null; rotTargetRef.current = 0;
     totalRollsRef.current = 0; totalRepsRef.current = 0;
     recentPicksRef.current = []; recentHiitPicksRef.current = [];
@@ -1034,7 +939,10 @@ export default function App() {
 
   useEffect(() => {
     if (done && log.length > 0) {
+      const id = doc(collection(db, 'users', user.uid, 'workouts')).id;
+      savedWorkoutIdRef.current = id;
       const workout = {
+        id,
         date: new Date().toISOString(),
         time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
         mode: workoutMode,
@@ -1045,7 +953,7 @@ export default function App() {
           id: g.id, label: g.label, icon: g.icon, color: g.color,
           reps: log.filter(e => e.group === g.id).reduce((a, b) => a + b.reps, 0),
         })),
-        log: log.map(e => ({ name: e.name, sub: e.sub, group: e.group, equip: e.equip || null, reps: e.reps, weight: e.weight || null })),
+        log: toSavedLog(log),
       };
       // Update local state immediately so heatmap reflects the workout right away
       setWorkoutHistory(prev => [workout, ...prev]);
@@ -1061,8 +969,8 @@ export default function App() {
   const isPremium = userProfile && (userProfile.status === 'premium' || userProfile.status === 'admin');
   const totalSubs = Object.values(selSubs).flat().length;
   const getSL = (id) => { for (const g of BODY_PART_CONFIG) for (const s of g.subs) if (s.id === id) return s.label; return id; };
-  const getGC = (id) => BODY_PART_CONFIG.find(g => g.id === id)?.color || '#FF6B35';
-  const diceRange = d => d === 1 ? '1-6' : d === 2 ? '2-12' : d === 3 ? '3-18' : d === 4 ? '4-24' : '5-30';
+  const getGC = (id) => BODY_PART_CONFIG.find(g => g.id === id)?.color || C.yellow;
+  const diceRange = d => `${d} to ${d * 6}`;
 
   const getCurrentExSets = () => {
     if (!curEx) return [];
@@ -1128,958 +1036,613 @@ export default function App() {
 
   const availableSubs = addGroup ? BODY_PART_CONFIG.find(g => g.id === addGroup)?.subs || [] : [];
 
-  const shakeInterp = shakeAnim.interpolate({ inputRange: [-1, 0, 1], outputRange: ['-8deg', '0deg', '8deg'] });
-
   // ==================== RENDER ====================
 
-  // Auth loading splash
-  if (authLoading || exercisesLoading) {
+  const isHiit = workoutMode === 'hiit';
+  const amount = (n) => (isHiit ? `${n}s` : plural(n, 'rep'));
+  const exMeta = (ex) => {
+    const gear = ex.cat ? HIIT_CATEGORIES.find(c => c.id === ex.cat)?.label : EQUIP.find(e => e.id === ex.equip)?.label;
+    return [getSL(ex.sub), gear].filter(Boolean).join(', ');
+  };
+  const uniqueCount = new Set(log.map(e => e.name)).size;
+  const trialLeft = Math.max(0, TRIAL_LIMIT - workoutHistory.length);
+  const startSetup = () => { if (isTrialExpired) { setShowPaywall(true); return; } setScreen('setup'); };
+
+  // Loading splash (account, exercises, fonts)
+  if (authLoading || exercisesLoading || !(fontsLoaded || fontError)) {
     return (
-      <LinearGradient colors={['#0a0a1a', '#1a1a2e', '#16213e']} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 28, backgroundColor: C.table }}>
         <StatusBar style="light" />
-        <Text style={{ fontSize: 48, fontWeight: '900', fontStyle: 'italic', color: '#FF6B35' }}>DICED</Text>
-        <ActivityIndicator color="#FF6B35" style={{ marginTop: 24 }} />
-      </LinearGradient>
+        <BrickWall />
+        <View style={{ flexDirection: 'row', gap: 14 }}>
+          <Die value={5} size={64} /><Die value={6} size={64} />
+        </View>
+        <ActivityIndicator color="#FFF" accessibilityLabel="Loading" />
+      </View>
     );
   }
 
   // Auth screen
   if (!user) {
     return (
-      <LinearGradient colors={['#0a0a1a', '#1a1a2e', '#16213e']} style={{ flex: 1 }}>
+      <View style={S.root}>
         <StatusBar style="light" />
+        <BrickWall />
         <SafeAreaView style={{ flex: 1 }}>
           <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 28 }}>
-              {/* Logo */}
-              <Text style={{ fontSize: 64, fontWeight: '900', fontStyle: 'italic', color: '#FF6B35',
-                textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 3, height: 3 }, textShadowRadius: 1 }}>
-                DICED
-              </Text>
-              <Text style={{ color: '#FF6B35', fontSize: 11, letterSpacing: 6, fontWeight: '700', marginBottom: 40 }}>
-                FITNESS
-              </Text>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[S.page, { flexGrow: 1, justifyContent: 'center' }]}>
+              <DiceTray height={230} />
+              <Tag size={62} color={C.yellow} block={GROUP_COLORS.chest} accessibilityRole="header" style={{ marginTop: 14 }}>DICED</Tag>
+              <T color={C.muted} style={{ marginBottom: 24 }}>Roll the dice. Do the reps.</T>
 
-              {/* Card */}
-              <View style={{ width: '100%', maxWidth: 380, backgroundColor: 'rgba(255,255,255,0.04)',
-                borderRadius: 20, padding: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
-                {/* Tab toggle */}
-                <View style={{ flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.05)',
-                  borderRadius: 12, padding: 4, marginBottom: 24 }}>
-                  {['login', 'signup'].map(mode => (
-                    <TouchableOpacity key={mode} onPress={() => { setAuthMode(mode); setAuthError(''); }}
-                      style={{ flex: 1, paddingVertical: 10, borderRadius: 9, alignItems: 'center',
-                        backgroundColor: authMode === mode ? 'rgba(255,107,53,0.2)' : 'transparent' }}>
-                      <Text style={{ fontSize: 13, fontWeight: '700',
-                        color: authMode === mode ? '#FF6B35' : '#666' }}>
-                        {mode === 'login' ? 'Log In' : 'Sign Up'}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
+              <Segments value={authMode} onChange={m => { setAuthMode(m); setAuthError(''); }}
+                options={[{ value: 'login', label: 'Log in' }, { value: 'signup', label: 'Sign up' }]} />
 
-                {/* Email */}
-                <Text style={S.formLabel}>Email</Text>
-                <TextInput
-                  value={authEmail} onChangeText={setAuthEmail}
-                  placeholder="you@example.com" placeholderTextColor="#444"
-                  autoCapitalize="none" keyboardType="email-address"
-                  style={[S.textInput, { marginBottom: 14 }]}
-                />
+              <T style={S.label}>Email</T>
+              <TextInput
+                value={authEmail} onChangeText={setAuthEmail} accessibilityLabel="Email"
+                placeholder="you@example.com" placeholderTextColor={C.muted}
+                autoCapitalize="none" autoComplete="email" keyboardType="email-address" style={S.input}
+              />
+              <T style={S.label}>Password</T>
+              <TextInput
+                value={authPassword} onChangeText={setAuthPassword} accessibilityLabel="Password"
+                placeholder={authMode === 'signup' ? 'At least 6 characters' : 'Your password'}
+                placeholderTextColor={C.muted} secureTextEntry style={S.input}
+              />
 
-                {/* Password */}
-                <Text style={S.formLabel}>Password</Text>
-                <TextInput
-                  value={authPassword} onChangeText={setAuthPassword}
-                  placeholder={authMode === 'signup' ? 'Min 6 characters' : 'Your password'}
-                  placeholderTextColor="#444"
-                  secureTextEntry
-                  style={[S.textInput, { marginBottom: 6 }]}
-                />
+              {authMode === 'login' && (
+                <TextButton label="Forgot password?" onPress={handleForgotPassword} disabled={authSubmitting} style={{ alignSelf: 'flex-end' }} />
+              )}
+              {authMode === 'signup' && (showPromoField ? (
+                <>
+                  <T style={S.label}>Promo code</T>
+                  <TextInput
+                    value={promoCode} onChangeText={t => setPromoCode(t.toUpperCase())} accessibilityLabel="Promo code"
+                    placeholder="Enter code" placeholderTextColor={C.muted} autoCapitalize="characters" style={S.input}
+                  />
+                </>
+              ) : (
+                <TextButton label="Got a code?" onPress={() => setShowPromoField(true)} style={{ alignSelf: 'flex-start' }} />
+              ))}
 
-                {/* Forgot password (login only) */}
-                {authMode === 'login' && (
-                  <TouchableOpacity onPress={handleForgotPassword} disabled={authSubmitting}
-                    style={{ alignSelf: 'flex-end', marginTop: 2, marginBottom: 2 }}>
-                    <Text style={{ color: '#FF6B35', fontSize: 12, fontWeight: '600' }}>Forgot password?</Text>
-                  </TouchableOpacity>
-                )}
-
-                {/* Promo code (signup only) */}
-                {authMode === 'signup' && (
-                  showPromoField ? (
-                    <View style={{ marginTop: 10, marginBottom: 2 }}>
-                      <Text style={S.formLabel}>Promo Code</Text>
-                      <TextInput
-                        value={promoCode} onChangeText={t => setPromoCode(t.toUpperCase())}
-                        placeholder="Enter code"
-                        placeholderTextColor="#444"
-                        autoCapitalize="characters"
-                        style={S.textInput}
-                      />
-                    </View>
-                  ) : (
-                    <TouchableOpacity onPress={() => setShowPromoField(true)} style={{ marginTop: 8, marginBottom: 2 }}>
-                      <Text style={{ color: '#FF6B35', fontSize: 12, fontWeight: '600' }}>Got a code?</Text>
-                    </TouchableOpacity>
-                  )
-                )}
-
-                {/* Error */}
-                {authError ? (
-                  <Text style={{ color: '#E74C3C', fontSize: 12, marginBottom: 12, marginTop: 6 }}>{authError}</Text>
-                ) : <View style={{ height: 18 }} />}
-
-                {/* Submit */}
-                <TouchableOpacity onPress={handleAuth} disabled={authSubmitting}
-                  style={{ borderRadius: 12, overflow: 'hidden', marginTop: 4 }}>
-                  <LinearGradient colors={authSubmitting ? ['#555','#555'] : ['#FF6B35','#FF2D2D']}
-                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                    style={{ padding: 15, alignItems: 'center' }}>
-                    {authSubmitting
-                      ? <ActivityIndicator color="#FFF" />
-                      : <Text style={{ color: '#FFF', fontSize: 15, fontWeight: '800', letterSpacing: 1 }}>
-                          {authMode === 'login' ? 'LOG IN' : 'CREATE ACCOUNT'}
-                        </Text>
-                    }
-                  </LinearGradient>
-                </TouchableOpacity>
-              </View>
+              {authError ? <T color={C.danger} accessibilityLiveRegion="polite" style={{ marginTop: 8 }}>{authError}</T> : null}
+              <PushButton label={authMode === 'login' ? 'Log in' : 'Create account'} onPress={handleAuth}
+                busy={authSubmitting} style={{ marginTop: 16 }} />
             </ScrollView>
           </KeyboardAvoidingView>
         </SafeAreaView>
-      </LinearGradient>
+      </View>
     );
   }
 
+  const trialPanel = !isPremium && userProfile && (
+    <Panel>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>
+        <T v="strong">Free trial</T>
+        <T color={C.muted}>{isTrialExpired ? 'All used' : `${trialLeft} left`}</T>
+      </View>
+      {/* One pip per trial workout */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        {Array.from({ length: TRIAL_LIMIT }, (_, i) => (
+          <View key={i} style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: i < workoutHistory.length ? C.yellow : C.raised }} />
+        ))}
+      </View>
+      {isTrialExpired && <PushButton kind="light" label="Upgrade to Diced Pro" onPress={() => setShowPaywall(true)} style={{ marginTop: 16 }} />}
+    </Panel>
+  );
+
+  // Workout screen derived state
+  const needsExercise = !curEx || rollsLeft <= 0;
+  const showResult = curEx && !rolling && !options;
+  const trayColor = done ? C.yellow
+    : options || rolling || !curEx ? C.surface
+    : timerPhase === 'go' ? C.green
+    : timerPhase === 'rest' ? C.blue
+    : getGC(curEx.group);
+  const diceSize = [0, 108, 92, 76, 58, 50][diceVals.length] || 50;
+  const rollLabel = rolling ? 'Rolling…'
+    : options ? 'Pick an exercise'
+    : timerPhase === 'go' ? 'Go, go, go!'
+    : timerPhase === 'rest' ? 'Catch your breath'
+    : !curEx ? 'Get my first exercise'
+    : needsExercise ? 'Next exercise'
+    : `Roll set ${rotTarget - rollsLeft + 1} of ${rotTarget}`;
+  const exSets = getCurrentExSets();
+  const pr = curEx ? getPR(curEx.name) : null;
+  const call = callRoll(diceVals);
+
   return (
-    <LinearGradient colors={['#0a0a1a', '#1a1a2e', '#16213e']} style={{ flex: 1 }}>
+    <View style={S.root}>
       <StatusBar style="light" />
+      <BrickWall />
       <SafeAreaView style={{ flex: 1 }}>
 
         {/* ==================== LANDING ==================== */}
         {screen === 'landing' && (
-          <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-            {/* Floating dice */}
-            <Animated.View style={{ flexDirection: 'row', gap: 12, marginBottom: 16, transform: [{ translateY: floatAnim }] }}>
-              {[5, 3, 6].map((v, i) => <DiceFace key={i} value={v} size={44} />)}
-            </Animated.View>
-
-            {/* Logo */}
-            <Text style={{ fontSize: 72, fontWeight: '900', fontStyle: 'italic', color: '#FF6B35',
-              textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 3, height: 3 }, textShadowRadius: 1 }}>
-              DICED
-            </Text>
-            <Text style={{ color: '#FF6B35', fontSize: 11, letterSpacing: 6, fontWeight: '700', textTransform: 'uppercase' }}>FITNESS</Text>
-            <Text style={{ color: '#555', fontSize: 10, letterSpacing: 3, marginTop: 4, marginBottom: 40 }}>ROLL · REP · REPEAT</Text>
-
-            {/* Main Options */}
-            <View style={{ width: '100%', maxWidth: 420, gap: 14 }}>
-              <TouchableOpacity onPress={() => {
-                if (isTrialExpired) { setShowPaywall(true); return; }
-                setScreen('setup');
-              }} style={S.landingCard}>
-                <LinearGradient colors={['#FF6B35', '#FF2D2D']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                  style={S.landingIconBg}>
-                  <Text style={{ fontSize: 24 }}>🎲</Text>
-                </LinearGradient>
-                <View style={{ flex: 1 }}>
-                  <Text style={S.landingCardTitle}>START WORKOUT</Text>
-                  <Text style={S.landingCardSub}>{isTrialExpired ? 'Upgrade to unlock unlimited workouts' : 'Roll the dice and get after it'}</Text>
-                </View>
-                <Text style={{ color: '#FF6B35', fontSize: 18 }}>→</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity onPress={() => setScreen('history')} style={[S.landingCard, { borderColor: 'rgba(255,255,255,0.06)', backgroundColor: 'rgba(255,255,255,0.03)' }]}>
-                <LinearGradient colors={['#3498DB', '#2980B9']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                  style={S.landingIconBg}>
-                  <Text style={{ fontSize: 24 }}>📋</Text>
-                </LinearGradient>
-                <View style={{ flex: 1 }}>
-                  <Text style={S.landingCardTitle}>PREVIOUS WORKOUTS</Text>
-                  <Text style={S.landingCardSub}>
-                    {workoutHistory.length > 0 ? `${workoutHistory.length} workout${workoutHistory.length !== 1 ? 's' : ''} logged` : 'No workouts yet'}
-                  </Text>
-                </View>
-                <Text style={{ color: '#3498DB', fontSize: 18 }}>→</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity onPress={() => setScreen('addExercise')} style={[S.landingCard, { borderColor: 'rgba(255,255,255,0.06)', backgroundColor: 'rgba(255,255,255,0.03)' }]}>
-                <LinearGradient colors={['#2ECC71', '#27AE60']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                  style={S.landingIconBg}>
-                  <Text style={{ fontSize: 24 }}>➕</Text>
-                </LinearGradient>
-                <View style={{ flex: 1 }}>
-                  <Text style={S.landingCardTitle}>ADD EXERCISE</Text>
-                  <Text style={S.landingCardSub}>
-                    {customExercises.length > 0 ? `${customExercises.length} custom exercise${customExercises.length !== 1 ? 's' : ''}` : 'Create your own moves'}
-                  </Text>
-                </View>
-                <Text style={{ color: '#2ECC71', fontSize: 18 }}>→</Text>
-              </TouchableOpacity>
+          <ScrollView contentContainerStyle={[S.page, { gap: 14 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Tag size={48} color={C.yellow} block={GROUP_COLORS.chest} accessibilityRole="header">DICED</Tag>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                {isPremium && (
+                  <View style={{ backgroundColor: C.yellow, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 }}>
+                    <T color={C.ink} style={{ fontFamily: F.black }}>Pro</T>
+                  </View>
+                )}
+                <IconButton icon="cog" label="Settings"
+                  onPress={() => { setDeleteConfirming(false); setDeletePassword(''); setDeleteError(''); setScreen('settings'); }} />
+              </View>
             </View>
 
-            {/* Trial status */}
-            {!isPremium && userProfile && (
-              <View style={{ width: '100%', maxWidth: 420, marginTop: 24, padding: 16, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.03)', borderWidth: 1, borderColor: isTrialExpired ? 'rgba(231,76,60,0.25)' : 'rgba(255,255,255,0.06)' }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <Text style={{ color: '#888', fontSize: 11, fontWeight: '600' }}>FREE TRIAL</Text>
-                  <Text style={{ color: isTrialExpired ? '#E74C3C' : '#F39C12', fontSize: 11, fontWeight: '700' }}>{Math.min(workoutHistory.length, TRIAL_LIMIT)}/{TRIAL_LIMIT}</Text>
-                </View>
-                <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
-                  <View style={{ width: `${Math.min((workoutHistory.length / TRIAL_LIMIT) * 100, 100)}%`, height: '100%', borderRadius: 3, backgroundColor: isTrialExpired ? '#E74C3C' : workoutHistory.length >= TRIAL_LIMIT - 3 ? '#F39C12' : '#FF6B35' }} />
-                </View>
-                {isTrialExpired ? (
-                  <TouchableOpacity onPress={() => setShowPaywall(true)} style={{ marginTop: 10, alignItems: 'center' }}>
-                    <Text style={{ color: '#FF6B35', fontSize: 12, fontWeight: '700' }}>Upgrade to Diced Pro →</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <Text style={{ color: '#555', fontSize: 10, marginTop: 6 }}>{TRIAL_LIMIT - workoutHistory.length} workout{TRIAL_LIMIT - workoutHistory.length === 1 ? '' : 's'} remaining</Text>
-                )}
-              </View>
-            )}
-
-            {isPremium && (
-              <View style={{ marginTop: 24, padding: 10, borderRadius: 20, backgroundColor: 'rgba(46,204,113,0.08)', borderWidth: 1, borderColor: 'rgba(46,204,113,0.2)', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={{ fontSize: 12 }}>💎</Text>
-                <Text style={{ color: '#2ECC71', fontSize: 11, fontWeight: '700', letterSpacing: 1 }}>DICED PRO</Text>
-              </View>
-            )}
-
-            <TouchableOpacity onPress={() => { setDeleteConfirming(false); setDeletePassword(''); setDeleteError(''); setScreen('settings'); }}
-              style={{ marginTop: 32, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={{ color: '#444', fontSize: 14 }}>⚙️</Text>
-              <Text style={{ color: '#444', fontSize: 11 }}>{user?.email}</Text>
-            </TouchableOpacity>
-            <Text style={{ color: '#333', fontSize: 10, letterSpacing: 1, marginTop: 6 }}>v5.3</Text>
+            <DiceTray />
+            <PushButton label={isTrialExpired ? 'Upgrade to keep rolling' : 'Start workout'} icon="dice-multiple" onPress={startSetup} />
+            <WeekStrip workoutHistory={workoutHistory} />
+            <View style={{ flexDirection: 'row', gap: 14 }}>
+              <HomeTile icon="history" title="Past workouts" onPress={() => setScreen('history')}
+                sub={workoutHistory.length ? `${workoutHistory.length} logged` : 'None yet'} />
+              <HomeTile icon="plus" title="My exercises" onPress={() => setScreen('addExercise')}
+                sub={customExercises.length ? `${customExercises.length} added` : 'Add your own'} />
+            </View>
+            {trialPanel}
           </ScrollView>
         )}
 
         {/* ==================== SETUP ==================== */}
         {screen === 'setup' && (
-          <ScrollView contentContainerStyle={{ padding: 16, maxWidth: 520, alignSelf: 'center', width: '100%' }}>
-            <View style={S.screenHeader}>
-              <TouchableOpacity onPress={() => setScreen('landing')} style={S.backBtn}>
-                <Text style={S.backBtnText}>← Home</Text>
-              </TouchableOpacity>
-              <Text style={S.screenTitle}>WORKOUT SETUP</Text>
-              <View style={{ width: 55 }} />
-            </View>
+          <View style={{ flex: 1 }}>
+            <ScrollView contentContainerStyle={S.page}>
+              <Header title="Set up your workout" onBack={() => setScreen('landing')} />
 
-            {/* Strength / HIIT toggle */}
-            <SL>WORKOUT MODE</SL>
-            <View style={{ flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 12, padding: 4, marginBottom: 18 }}>
-              {[
-                { id: 'strength', label: 'STRENGTH', icon: '💪', desc: 'Rep-based' },
-                { id: 'hiit', label: 'HIIT', icon: '⚡', desc: 'Timer-based' },
-              ].map(m => (
-                <TouchableOpacity key={m.id} onPress={() => setWorkoutMode(m.id)}
-                  style={{ flex: 1, paddingVertical: 12, borderRadius: 9, alignItems: 'center',
-                    backgroundColor: workoutMode === m.id ? (m.id === 'hiit' ? 'rgba(231,76,60,0.2)' : 'rgba(255,107,53,0.2)') : 'transparent' }}>
-                  <Text style={{ fontSize: 18 }}>{m.icon}</Text>
-                  <Text style={{ fontSize: 13, fontWeight: '700', marginTop: 2,
-                    color: workoutMode === m.id ? (m.id === 'hiit' ? '#E74C3C' : '#FF6B35') : '#666' }}>{m.label}</Text>
-                  <Text style={{ fontSize: 9, color: '#555', marginTop: 1 }}>{m.desc}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {workoutMode === 'strength' && (
-              <>
-            <SL>EQUIPMENT</SL>
-            <View style={{ flexDirection: 'row', gap: 7, flexWrap: 'wrap', marginBottom: 18 }}>
-              {EQUIP.map(eq => (
-                <Btn key={eq.id} on={selEquip.includes(eq.id)}
-                  click={() => setSelEquip(p => p.includes(eq.id) ? p.filter(e => e !== eq.id) : [...p, eq.id])}>
-                  {eq.icon} {eq.label}
-                </Btn>
-              ))}
-            </View>
-
-            <SL>WORKOUT SPLIT</SL>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-              {STRENGTH_SPLITS.map(sp => {
-                const on = split === sp.id;
-                return (
-                  <TouchableOpacity key={sp.id}
-                    onPress={() => {
-                      setSplit(sp.id);
-                      if (sp.id === 'custom') { /* keep current selSubs so user can edit */ }
-                      else setSelSubs(SPLIT_SUBS[sp.id]);
-                    }}
-                    style={{
-                      paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10,
-                      borderWidth: 2, borderColor: on ? sp.color : 'rgba(255,255,255,0.08)',
-                      backgroundColor: on ? sp.color + '20' : 'rgba(255,255,255,0.02)',
-                      flexDirection: 'row', alignItems: 'center', gap: 5,
-                    }}>
-                    <Text style={{ fontSize: 14 }}>{sp.icon}</Text>
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: on ? sp.color : '#666', letterSpacing: 0.5 }}>{sp.label}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            {split && split !== 'custom' && (
-              <View style={{ marginBottom: 18, padding: 12, borderRadius: 11,
-                borderWidth: 1, borderColor: (STRENGTH_SPLITS.find(s => s.id === split)?.color || '#FF6B35') + '33',
-                backgroundColor: (STRENGTH_SPLITS.find(s => s.id === split)?.color || '#FF6B35') + '10' }}>
-                <Text style={{ fontSize: 11, color: '#888', marginBottom: 6, letterSpacing: 1 }}>
-                  TARGETING — {totalSubs} muscles
-                </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
-                  {BODY_PART_CONFIG.flatMap(g => (selSubs[g.id] || []).map(sid => {
-                    const sub = g.subs.find(s => s.id === sid);
-                    if (!sub) return null;
-                    return (
-                      <View key={g.id + sid} style={{
-                        paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14,
-                        backgroundColor: g.color + '22', borderWidth: 1, borderColor: g.color + '44',
-                      }}>
-                        <Text style={{ fontSize: 11, fontWeight: '600', color: g.color }}>{sub.label}</Text>
-                      </View>
-                    );
-                  }))}
-                </View>
-              </View>
-            )}
-            {split === 'custom' && (
-              <>
-              <SL>TARGET MUSCLES — {totalSubs} selected</SL>
-              <View style={{ gap: 5, marginBottom: 18 }}>
-                {BODY_PART_CONFIG.map(g => {
-                  const gs = selSubs[g.id] || [];
-                  const allSel = gs.length === g.subs.length;
-                  const some = gs.length > 0;
-                  const exp = expanded[g.id];
+              <View style={{ flexDirection: 'row', gap: 10, marginBottom: 30 }}>
+                {[
+                  { id: 'strength', label: 'Strength', icon: 'dumbbell', desc: 'Dice set your reps', color: C.yellow },
+                  { id: 'hiit', label: 'HIIT', icon: 'lightning-bolt', desc: 'Dice set your timer', color: C.green },
+                ].map(m => {
+                  const on = workoutMode === m.id;
                   return (
-                    <View key={g.id} style={{
-                      borderRadius: 11,
-                      borderWidth: some ? 2 : 2,
-                      borderColor: some ? g.color + '44' : 'rgba(255,255,255,0.06)',
-                      backgroundColor: some ? g.color + '08' : 'rgba(255,255,255,0.02)',
-                      overflow: 'hidden',
-                    }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', padding: 11 }}>
-                        <TouchableOpacity onPress={() => toggleGroup(g)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                          <Text style={{ fontSize: 18 }}>{g.icon}</Text>
-                          <Text style={{ fontWeight: '700', fontSize: 14, color: some ? g.color : '#777' }}>{g.label}</Text>
-                          {some && (
-                            <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10, backgroundColor: g.color + '22' }}>
-                              <Text style={{ fontSize: 10, fontWeight: '600', color: g.color }}>{allSel ? 'ALL' : `${gs.length}/${g.subs.length}`}</Text>
+                    <Pressable key={m.id} onPress={() => setWorkoutMode(m.id)} accessibilityRole="button" accessibilityState={{ selected: on }}
+                      style={{ flex: 1, borderRadius: R.panel, padding: 16, backgroundColor: on ? m.color : C.surface }}>
+                      <Icon name={m.icon} size={30} color={on ? C.ink : C.muted} />
+                      <T v="heading" color={on ? C.ink : C.text} style={{ marginTop: 10 }}>{m.label}</T>
+                      <T v="small" color={on ? C.ink : C.muted}>{m.desc}</T>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {!isHiit && (
+                <>
+                  <Section title="What are you training?"
+                    note={split ? STRENGTH_SPLITS.find(s => s.id === split)?.tagline : 'Pick a split, or choose Custom to pick each muscle.'}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      {STRENGTH_SPLITS.map(sp => {
+                        const on = split === sp.id;
+                        return (
+                          <Pressable key={sp.id} accessibilityRole="button" accessibilityState={{ selected: on }}
+                            onPress={() => {
+                              setSplit(sp.id);
+                              // Custom keeps the current muscles so they can be edited
+                              if (sp.id !== 'custom') setSelSubs(SPLIT_SUBS[sp.id]);
+                            }}
+                            style={{ flexBasis: '30%', flexGrow: 1, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 10, gap: 10, backgroundColor: on ? '#FFF' : C.surface }}>
+                            <T v="strong" color={on ? C.ink : C.text}>{sp.label}</T>
+                            <View style={{ flexDirection: 'row', gap: 3, height: 12, alignItems: 'center' }}>
+                              {sp.id === 'custom'
+                                ? <Icon name="pencil" size={15} color={on ? C.ink : C.muted} />
+                                : Object.keys(SPLIT_SUBS[sp.id]).map(id => (
+                                  <View key={id} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: GROUP_COLORS[id] }} />
+                                ))}
                             </View>
-                          )}
-                        </TouchableOpacity>
-                        <TouchableOpacity onPress={() => setExpanded(p => ({ ...p, [g.id]: !p[g.id] }))}
-                          style={{ padding: 8 }}>
-                          <Text style={{ color: '#555', fontSize: 12 }}>{exp ? '▲' : '▼'}</Text>
-                        </TouchableOpacity>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    {split && split !== 'custom' && (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+                        {BODY_PART_CONFIG.flatMap(g => (selSubs[g.id] || []).map(sid => (
+                          <View key={g.id + sid} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: g.color }}>
+                            <T v="small" color={C.ink}>{getSL(sid)}</T>
+                          </View>
+                        )))}
                       </View>
-                      {exp && (
-                        <View style={{ paddingHorizontal: 11, paddingBottom: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
-                          {g.subs.map(s => {
-                            const on = gs.includes(s.id);
-                            return (
-                              <TouchableOpacity key={s.id} onPress={() => toggleSub(g.id, s.id)} style={{
-                                paddingHorizontal: 12, paddingVertical: 7, borderRadius: 18,
-                                borderWidth: 1.5, borderColor: on ? g.color : 'rgba(255,255,255,0.08)',
-                                backgroundColor: on ? g.color + '20' : 'rgba(255,255,255,0.03)',
-                              }}>
-                                <Text style={{ fontSize: 12, fontWeight: '600', color: on ? g.color : '#666' }}>{s.label}</Text>
-                              </TouchableOpacity>
-                            );
-                          })}
+                    )}
+                  </Section>
+
+                  {split === 'custom' && (
+                    <Section title="Muscles" note={`${totalSubs} selected`}>
+                      <View style={{ gap: 8 }}>
+                        {BODY_PART_CONFIG.map(g => {
+                          const gs = selSubs[g.id] || [];
+                          const some = gs.length > 0;
+                          const exp = expanded[g.id];
+                          return (
+                            <View key={g.id} style={{ borderRadius: 18, backgroundColor: C.surface, overflow: 'hidden' }}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: some ? g.color : C.surface }}>
+                                <Pressable onPress={() => toggleGroup(g)} accessibilityRole="button" accessibilityState={{ selected: some }}
+                                  style={{ flex: 1, minHeight: 54, paddingLeft: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                                  <T v="strong" color={some ? C.ink : C.text}>{g.label}</T>
+                                  {some && <T v="small" color={C.ink}>{gs.length === g.subs.length ? 'All' : `${gs.length} of ${g.subs.length}`}</T>}
+                                </Pressable>
+                                <Pressable onPress={() => setExpanded(p => ({ ...p, [g.id]: !p[g.id] }))}
+                                  accessibilityRole="button" accessibilityLabel={`${exp ? 'Hide' : 'Show'} ${g.label} muscles`}
+                                  style={{ width: 54, height: 54, alignItems: 'center', justifyContent: 'center' }}>
+                                  <Icon name={exp ? 'chevron-up' : 'chevron-down'} color={some ? C.ink : C.muted} />
+                                </Pressable>
+                              </View>
+                              {exp && (
+                                <View style={{ padding: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                                  {g.subs.map(s => (
+                                    <Chip key={s.id} on={gs.includes(s.id)} color={g.color} label={s.label} onPress={() => toggleSub(g.id, s.id)} />
+                                  ))}
+                                </View>
+                              )}
+                            </View>
+                          );
+                        })}
+                      </View>
+                    </Section>
+                  )}
+
+                  <Section title="Equipment">
+                    <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                      {EQUIP.map(eq => (
+                        <Chip key={eq.id} on={selEquip.includes(eq.id)} icon={eq.icon} label={eq.label}
+                          onPress={() => setSelEquip(p => p.includes(eq.id) ? p.filter(e => e !== eq.id) : [...p, eq.id])} />
+                      ))}
+                    </View>
+                  </Section>
+
+                  <Section title="Dice per roll" note={diceMode === 'fixed'
+                    ? `${diceRange(numDice)} reps each set`
+                    : `${diceMixMin} to ${diceMixMax} dice, anywhere from ${diceMixMin} to ${diceMixMax * 6} reps`}>
+                    <View style={{ gap: 12 }}>
+                      <Segments value={diceMode} onChange={setDiceMode}
+                        options={[{ value: 'fixed', label: 'Same every time' }, { value: 'mix', label: 'Surprise me' }]} />
+                      {diceMode === 'fixed' ? (
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                          {[1, 2, 3, 4, 5].map(n => (
+                            <Pressable key={n} onPress={() => { setNumDice(n); setDiceVals(Array(n).fill(1)); }}
+                              accessibilityRole="button" accessibilityLabel={plural(n, 'die').replace('dies', 'dice')} accessibilityState={{ selected: numDice === n }}>
+                              <Die value={n} size={58} face={numDice === n ? C.red : C.raised}
+                                pip={numDice === n ? '#FFF' : C.muted} rim={numDice === n ? '#FFF' : C.raised} />
+                            </Pressable>
+                          ))}
                         </View>
+                      ) : (
+                        <RangePicker min={diceMixMin} max={diceMixMax} setMin={setDiceMixMin} setMax={setDiceMixMax} options={[1, 2, 3, 4, 5]} />
                       )}
                     </View>
-                  );
-                })}
-              </View>
-              </>
-            )}
-            {!split && (
-              <View style={{ padding: 16, marginBottom: 18, borderRadius: 11, borderWidth: 1,
-                borderColor: 'rgba(255,107,53,0.2)', backgroundColor: 'rgba(255,107,53,0.05)', alignItems: 'center' }}>
-                <Text style={{ fontSize: 12, color: '#888', textAlign: 'center' }}>
-                  Pick a split above — or tap <Text style={{ color: '#95A5A6', fontWeight: '700' }}>Custom</Text> to choose muscles manually.
-                </Text>
-              </View>
-            )}
+                  </Section>
+                </>
+              )}
 
-              </>
-            )}
+              {isHiit && (
+                <>
+                  <Section title="What have you got?" note="Pick everything you want in the mix.">
+                    <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                      {HIIT_CATEGORIES.map(cat => (
+                        <Chip key={cat.id} on={selHiitCats.includes(cat.id)} icon={cat.icon} label={cat.label}
+                          onPress={() => setSelHiitCats(p => p.includes(cat.id) ? p.filter(c => c !== cat.id) : [...p, cat.id])} />
+                      ))}
+                    </View>
+                  </Section>
+                  <Section title="Rest between rounds">
+                    <Segments options={[30, 45, 60, 75, 90]} suffix="s" value={restSeconds} onChange={setRestSeconds} />
+                  </Section>
+                </>
+              )}
 
-            {workoutMode === 'hiit' && (
-              <>
-              <SL>HIIT EQUIPMENT — {selHiitCats.length} selected</SL>
-              <View style={{ flexDirection: 'row', gap: 7, flexWrap: 'wrap', marginBottom: 18 }}>
-                {HIIT_CATEGORIES.map(cat => {
-                  const on = selHiitCats.includes(cat.id);
-                  const count = HIIT_EXERCISES.filter(e => e.cat === cat.id).length;
-                  return (
-                    <TouchableOpacity key={cat.id}
-                      onPress={() => setSelHiitCats(p => p.includes(cat.id) ? p.filter(c => c !== cat.id) : [...p, cat.id])}
-                      style={{
-                        paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10,
-                        borderWidth: 2, borderColor: on ? cat.color : 'rgba(255,255,255,0.08)',
-                        backgroundColor: on ? cat.color + '18' : 'rgba(255,255,255,0.02)',
-                        flexDirection: 'row', alignItems: 'center', gap: 5,
-                      }}>
-                      <Text style={{ fontSize: 14 }}>{cat.icon}</Text>
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: on ? cat.color : '#666' }}>{cat.label}</Text>
-                      <Text style={{ fontSize: 9, color: on ? cat.color + 'AA' : '#444' }}>({count})</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <View style={{ marginBottom: 18 }}>
-                <SL>LOW INTENSITY (seconds between bursts)</SL>
-                <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
-                  {[30, 45, 60, 75, 90].map(s => (
-                    <SmBtn key={s} on={restSeconds === s} click={() => setRestSeconds(s)}>{s}s</SmBtn>
-                  ))}
+              <Section title="Sets per exercise" note={rotMode === 'mix' ? `${mixRotMin} to ${mixRotMax} sets, then switch`
+                : fixedRot === 1 ? 'New exercise every roll' : `${fixedRot} sets, then switch`}>
+                <View style={{ gap: 12 }}>
+                  <Segments value={rotMode} onChange={setRotMode}
+                    options={[{ value: 'fixed', label: 'Same every time' }, { value: 'mix', label: 'Surprise me' }]} />
+                  {rotMode === 'fixed'
+                    ? <Segments options={[1, 2, 3, 4, 5, 6, 7]} value={fixedRot} onChange={setFixedRot} />
+                    : <RangePicker min={mixRotMin} max={mixRotMax} setMin={setMixRotMin} setMax={setMixRotMax} options={[1, 2, 3, 4, 5, 6, 7]} />}
                 </View>
-                <Text style={{ color: '#555', fontSize: 11 }}>
-                  Ease up for {restSeconds}s between high intensity bursts.
-                </Text>
-              </View>
-              </>
-            )}
+              </Section>
 
-            {workoutMode !== 'hiit' && (
-              <>
-            <SL>DICE COUNT (reps per roll)</SL>
-            <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
-              <Btn on={diceMode === 'fixed'} click={() => setDiceMode('fixed')}>Fixed</Btn>
-              <Btn on={diceMode === 'mix'} click={() => setDiceMode('mix')}>Mix 🔀</Btn>
+              <Section title={isHiit ? 'Total rounds' : 'Total rolls'} style={{ marginBottom: 8 }}>
+                <Segments options={[15, 20, 30, 50, 100]} value={goalRolls} onChange={setGoalRolls} />
+              </Section>
+            </ScrollView>
+
+            <View style={S.footer}>
+              {!isPremium && userProfile && (
+                <T v="small" center style={{ marginBottom: 8 }}>
+                  {isTrialExpired ? 'Free trial used. Upgrade to keep going.' : `${plural(trialLeft, 'free workout')} left`}
+                </T>
+              )}
+              <PushButton disabled={!hasSel} icon={hasSel ? 'dice-multiple' : undefined}
+                label={hasSel ? "Let's roll" : isHiit ? 'Pick at least one option' : totalSubs === 0 ? 'Pick what to train' : 'Pick some equipment'}
+                onPress={() => {
+                  if (!hasSel) return;
+                  if (isTrialExpired) { setShowPaywall(true); return; }
+                  reset(); setScreen('workout');
+                }} />
             </View>
-            {diceMode === 'fixed' ? (
-              <View style={{ marginBottom: 18 }}>
-                <View style={{ flexDirection: 'row', gap: 5, marginBottom: 4 }}>
-                  {[1, 2, 3, 4, 5].map(n => (
-                    <TouchableOpacity key={n} onPress={() => { setNumDice(n); setDiceVals(Array(n).fill(1)); }}
-                      style={{ flex: 1, paddingVertical: 8, borderRadius: 9, borderWidth: 2, alignItems: 'center', gap: 4,
-                        borderColor: numDice === n ? '#FF6B35' : 'rgba(255,255,255,0.06)',
-                        backgroundColor: numDice === n ? 'rgba(255,107,53,0.12)' : 'rgba(255,255,255,0.02)' }}>
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: numDice === n ? '#FF6B35' : '#666' }}>{n}</Text>
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 2 }}>
-                        {Array.from({ length: n }).map((_, i) => <DiceFace key={i} value={1} size={14} />)}
-                      </View>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                <Text style={{ color: '#555', fontSize: 11 }}>{diceRange(numDice)} reps per roll</Text>
-              </View>
-            ) : (
-              <View style={{ marginBottom: 18 }}>
-                <RangePicker label="dice" min={diceMixMin} max={diceMixMax} setMin={setDiceMixMin} setMax={setDiceMixMax} options={[1, 2, 3, 4, 5]} />
-                <Text style={{ color: '#555', fontSize: 11, marginTop: 4 }}>
-                  Randomly {diceMixMin}-{diceMixMax} dice per roll ({diceRange(diceMixMin)} to {diceRange(diceMixMax)} reps)
-                </Text>
-              </View>
-            )}
-              </>
-            )}
-
-            <SL>EXERCISE ROTATION (sets per exercise)</SL>
-            <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
-              <Btn on={rotMode === 'fixed'} click={() => setRotMode('fixed')}>Fixed</Btn>
-              <Btn on={rotMode === 'mix'} click={() => setRotMode('mix')}>Mix 🔀</Btn>
-            </View>
-            {rotMode === 'fixed' ? (
-              <View style={{ marginBottom: 18 }}>
-                <View style={{ flexDirection: 'row', gap: 4 }}>
-                  {[1, 2, 3, 4, 5, 6, 7].map(n => (
-                    <SmBtn key={n} on={fixedRot === n} click={() => setFixedRot(n)}>{n}</SmBtn>
-                  ))}
-                </View>
-                <Text style={{ color: '#555', fontSize: 11, marginTop: 4 }}>
-                  {fixedRot === 1 ? 'New exercise every roll' : `${fixedRot} sets before switching`}
-                </Text>
-              </View>
-            ) : (
-              <View style={{ marginBottom: 18 }}>
-                <RangePicker label="rot" min={mixRotMin} max={mixRotMax} setMin={setMixRotMin} setMax={setMixRotMax} options={[1, 2, 3, 4, 5, 6, 7]} />
-                <Text style={{ color: '#555', fontSize: 11, marginTop: 4 }}>Randomly {mixRotMin}-{mixRotMax} sets per exercise</Text>
-              </View>
-            )}
-
-            <SL>TOTAL ROLLS</SL>
-            <View style={{ flexDirection: 'row', gap: 6, marginBottom: 22 }}>
-              {[15, 20, 30, 50, 100].map(g => (
-                <SmBtn key={g} on={goalRolls === g} click={() => setGoalRolls(g)}>{g}</SmBtn>
-              ))}
-            </View>
-
-            <TouchableOpacity onPress={() => {
-              if (!hasSel) return;
-              if (isTrialExpired) { setShowPaywall(true); return; }
-              reset(); setScreen('workout');
-            }} disabled={!hasSel}
-              style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 24 }}>
-              <LinearGradient
-                colors={hasSel ? ['#FF6B35', '#FF2D2D'] : ['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.08)']}
-                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                style={{ padding: 17, alignItems: 'center' }}>
-                <Text style={{ color: hasSel ? '#FFF' : '#555', fontSize: 17, fontWeight: '800', letterSpacing: 2 }}>
-                  {hasSel ? (workoutMode === 'hiit' ? '⚡  LET\'S GO' : '🎲  LET\'S ROLL') : (workoutMode === 'hiit' ? 'SELECT EQUIPMENT TO START' : 'SELECT MUSCLES TO START')}
-                </Text>
-              </LinearGradient>
-            </TouchableOpacity>
-
-            {/* Trial counter */}
-            {!isPremium && userProfile && (
-              <View style={{ alignItems: 'center', marginBottom: 16 }}>
-                <Text style={{ color: workoutHistory.length >= TRIAL_LIMIT - 3 ? '#F39C12' : '#555', fontSize: 11, fontWeight: '600' }}>
-                  {workoutHistory.length >= TRIAL_LIMIT
-                    ? 'Free trial used — upgrade to continue'
-                    : `${TRIAL_LIMIT - workoutHistory.length} free workout${TRIAL_LIMIT - workoutHistory.length === 1 ? '' : 's'} remaining`}
-                </Text>
-              </View>
-            )}
-          </ScrollView>
+          </View>
         )}
 
         {/* ==================== WORKOUT ==================== */}
         {screen === 'workout' && (
-          <View style={{ flex: 1, maxWidth: 520, alignSelf: 'center', width: '100%' }}>
-            <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 0 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <TouchableOpacity onPress={() => { if (done) { reset(); setScreen('landing'); } else { setScreen('setup'); } }} style={S.backBtn}>
-                  <Text style={S.backBtnText}>{done ? '← Home' : '← Setup'}</Text>
-                </TouchableOpacity>
-                <Text style={{ fontSize: 14, fontWeight: '800', color: workoutMode === 'hiit' ? '#E74C3C' : '#FF6B35' }}>
-                  {workoutMode === 'hiit' ? 'HIIT MODE' : 'DICED FITNESS'}
-                </Text>
-                <View style={{ width: 55 }} />
-              </View>
-
-              {/* Progress bar */}
-              <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.06)', marginBottom: 6, overflow: 'hidden' }}>
-                <View style={{ width: `${Math.min((totalRolls / goalRolls) * 100, 100)}%`, height: '100%', borderRadius: 3,
-                  backgroundColor: workoutMode === 'hiit' ? '#E74C3C' : '#FF6B35' }} />
-              </View>
-
-              {/* Stats row */}
-              <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginBottom: 12, paddingVertical: 6 }}>
-                {[
-                  { l: 'ROUNDS', v: `${totalRolls}/${goalRolls}` },
-                  { l: workoutMode === 'hiit' ? 'TIME' : 'REPS', v: workoutMode === 'hiit' ? `${Math.floor(totalReps / 60)}:${String(totalReps % 60).padStart(2, '0')}` : totalReps },
-                  { l: 'UNIQUE', v: [...new Set(log.map(e => e.name))].length },
-                  { l: 'SKIPPED', v: skipLog.length },
-                ].map((s, i) => (
-                  <View key={i} style={{ alignItems: 'center' }}>
-                    <Text style={{ fontSize: 19, fontWeight: '800', color: i === 3 ? '#E74C3C' : (workoutMode === 'hiit' ? '#E74C3C' : '#FF6B35'), lineHeight: 22 }}>{s.v}</Text>
-                    <Text style={{ fontSize: 8, color: '#555', letterSpacing: 1.5, marginTop: 2 }}>{s.l}</Text>
+          <View style={{ flex: 1 }}>
+            <ScrollView contentContainerStyle={[S.page, { gap: 14 }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                <IconButton icon={done ? 'close' : 'chevron-left'} label={done ? 'Home' : 'Back to setup'}
+                  onPress={() => { if (done) { reset(); setScreen('landing'); } else { setScreen('setup'); } }} />
+                <View style={{ flex: 1, gap: 6 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <T style={{ fontFamily: F.bold }}>{totalRolls} of {plural(goalRolls, isHiit ? 'round' : 'roll')}</T>
+                    <T color={C.muted}>{isHiit ? fmtTime(totalReps) : plural(totalReps, 'rep')}</T>
                   </View>
-                ))}
+                  <Bar value={totalRolls / goalRolls} color="#FFF" />
+                </View>
               </View>
 
-              {/* Set tracker dots */}
-              {rotTarget > 1 && curEx && !done && !options && (
-                <View style={{ alignItems: 'center', marginBottom: 6 }}>
-                  <View style={{ flexDirection: 'row', gap: 3 }}>
-                    {Array.from({ length: rotTarget }, (_, i) => (
-                      <View key={i} style={{ width: 7, height: 7, borderRadius: 4,
-                        backgroundColor: i >= rollsLeft ? '#FF6B35' : 'rgba(255,255,255,0.1)' }} />
-                    ))}
-                  </View>
-                  <Text style={{ fontSize: 9, color: '#555', marginTop: 2 }}>Set {rotTarget - rollsLeft} of {rotTarget}</Text>
+              {/* The tray: dice, then the result, in the muscle's color */}
+              {!options && (
+                <View style={{ minHeight: 330, borderRadius: R.tray, padding: 20, backgroundColor: trayColor, overflow: 'hidden',
+                  alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+                  {(done || !curEx || rolling) && <SprayArt on={trayColor} topOnly={done} />}
+                  {done ? (
+                    <>
+                      <PipBurst />
+                      <Icon name="trophy" size={64} color={C.ink} />
+                      <Tag center size={46} block={C.red}>Workout complete!</Tag>
+                      <View style={{ flexDirection: 'row', alignSelf: 'stretch' }}>
+                        <Stat color={C.ink} labelColor={C.ink} value={totalRolls} label={isHiit ? 'rounds' : 'rolls'} />
+                        <Stat color={C.ink} labelColor={C.ink} value={isHiit ? fmtTime(totalReps) : totalReps} label={isHiit ? 'time' : 'reps'} />
+                        <Stat color={C.ink} labelColor={C.ink} value={uniqueCount} label="exercises" />
+                      </View>
+                    </>
+                  ) : timerPhase && showResult ? (
+                    <>
+                      <TimerRing seconds={timerSeconds} total={timerPhase === 'go' ? curEx.reps : restSeconds} label={timerPhase === 'go' ? 'Go!' : 'Ease up'} />
+                      <T center color={C.ink} style={{ fontFamily: F.black, fontSize: 24, lineHeight: 30 }}>{curEx.name}</T>
+                      <T center color={C.ink}>{curEx.desc}</T>
+                    </>
+                  ) : (
+                    <>
+                      <DiceRow values={diceVals} size={diceSize} rolling={rolling} />
+                      {showResult && (
+                        <Pop key={totalRolls} style={{ alignItems: 'center' }}>
+                          {call && <Tag center size={34} block={C.red}>{call}</Tag>}
+                          <T center color={C.ink} style={{ fontFamily: F.black, fontSize: 54, lineHeight: 62 }}>{amount(curEx.reps)}</T>
+                          <T center color={C.ink} style={{ fontFamily: F.black, fontSize: 24, lineHeight: 30 }}>{curEx.name}</T>
+                          <T center color={C.ink}>{exMeta(curEx)}</T>
+                          {curEx.desc ? <T center color={C.ink} style={{ marginTop: 10 }}>{curEx.desc}</T> : null}
+                        </Pop>
+                      )}
+                      {!curEx && !rolling && (
+                        <T center color={C.muted} style={{ maxWidth: 260 }}>
+                          Pick an exercise, then the dice decide {isHiit ? 'how long you go' : 'how many reps you do'}.
+                        </T>
+                      )}
+                    </>
+                  )}
+
+                  {/* One pip per set */}
+                  {rotTarget > 1 && showResult && !done && (
+                    <View accessible accessibilityLabel={`Set ${rotTarget - rollsLeft} of ${rotTarget}`}
+                      style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 7 }}>
+                      {Array.from({ length: rotTarget }, (_, i) => (
+                        <View key={i} style={{ width: 15, height: 15, borderRadius: 8, borderWidth: 2.5, borderColor: C.ink,
+                          backgroundColor: i < rotTarget - rollsLeft ? C.ink : 'transparent' }} />
+                      ))}
+                    </View>
+                  )}
                 </View>
               )}
-
-              {/* Dice */}
-              <Animated.View style={{ flexDirection: 'row', justifyContent: 'center', gap: currentDiceCount > 3 ? 7 : 10,
-                marginBottom: 12, flexWrap: 'wrap', transform: [{ rotate: shakeInterp }] }}>
-                {diceVals.map((v, i) => (
-                  <DiceFace key={i} value={v}
-                    size={currentDiceCount > 3 ? 48 : currentDiceCount > 2 ? 56 : 64}
-                    rolling={rolling} />
-                ))}
-              </Animated.View>
 
               {/* Exercise picker */}
               {options && !rolling && (
-                <View style={{ marginBottom: 12 }}>
-                  <Text style={{ textAlign: 'center', color: '#888', fontSize: 12, marginBottom: 10, fontWeight: '600' }}>
-                    PICK YOUR EXERCISE{options[0]?.reps ? ` — ${workoutMode === 'hiit' ? `${options[0].reps}s` : `${options[0].reps} REPS`}` : ''}
-                  </Text>
-                  <View style={{ gap: 8 }}>
-                    {options.map((opt, i) => (
-                      <TouchableOpacity key={i} onPress={() => selectExercise(opt)} style={{
-                        padding: 14, borderRadius: 12,
-                        borderWidth: 1.5, borderColor: 'rgba(255,107,53,0.25)',
-                        backgroundColor: 'rgba(255,255,255,0.04)',
-                      }}>
-                        <Text style={{ fontSize: 9, letterSpacing: 2, color: getGC(opt.group), textTransform: 'uppercase', marginBottom: 2 }}>
-                          {getSL(opt.sub)} • {EQUIP.find(e => e.id === opt.equip)?.label}
-                        </Text>
-                        <Text style={{ fontSize: 16, fontWeight: '800', color: '#FFF' }}>{opt.name}</Text>
-                        <Text style={{ fontSize: 12, color: '#999', marginTop: 3 }}>{opt.desc}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-              )}
-
-              {/* HIIT timer */}
-              {timerPhase && !rolling && !options && (
-                <View style={{ alignItems: 'center', marginBottom: 12 }}>
-                  <View style={{ width: 160, height: 160, borderRadius: 80, borderWidth: 4,
-                    borderColor: timerPhase === 'go' ? '#2ECC71' : '#E74C3C',
-                    backgroundColor: timerPhase === 'go' ? 'rgba(46,204,113,0.1)' : 'rgba(231,76,60,0.1)',
-                    alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontSize: 14, fontWeight: '800', letterSpacing: 3,
-                      color: timerPhase === 'go' ? '#2ECC71' : '#E74C3C' }}>
-                      {timerPhase === 'go' ? 'GO!' : 'EASE UP'}
-                    </Text>
-                    <Text style={{ fontSize: 48, fontWeight: '900',
-                      color: timerPhase === 'go' ? '#2ECC71' : '#E74C3C' }}>
-                      {timerSeconds}
-                    </Text>
-                    <Text style={{ fontSize: 11, color: '#666' }}>seconds</Text>
-                  </View>
-                </View>
-              )}
-
-              {/* Current exercise */}
-              {curEx && !rolling && !options && (
-                <View>
-                  {workoutMode !== 'hiit' && (
-                  <View style={{ alignItems: 'center', marginBottom: 4 }}>
-                    <Text>
-                      <Text style={{ fontSize: 32, fontWeight: '900', color: '#FF6B35' }}>{curEx.reps}</Text>
-                      <Text style={{ color: '#777', fontSize: 13 }}> REPS</Text>
-                    </Text>
-                  </View>
-                  )}
-                  {workoutMode === 'hiit' && !timerPhase && (
-                    <View style={{ alignItems: 'center', marginBottom: 4 }}>
-                      <Text>
-                        <Text style={{ fontSize: 32, fontWeight: '900', color: '#E74C3C' }}>{curEx.reps}s</Text>
-                        <Text style={{ color: '#777', fontSize: 13 }}> INTERVAL</Text>
-                      </Text>
-                    </View>
-                  )}
-                  <TouchableOpacity onPress={() => setShowInfo(!showInfo)} style={{
-                    backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 12,
-                    padding: 12, marginBottom: 10,
-                    borderWidth: 1, borderColor: 'rgba(255,107,53,0.2)',
-                  }}>
-                    <Text style={{ fontSize: 9, letterSpacing: 2, color: getGC(curEx.group), textTransform: 'uppercase', marginBottom: 2 }}>
-                      {getSL(curEx.sub)} • {EQUIP.find(e => e.id === curEx.equip)?.label}
-                    </Text>
-                    <Text style={{ fontSize: 18, fontWeight: '800', color: '#FFF' }}>{curEx.name}</Text>
-                    {showInfo
-                      ? <Text style={{ color: '#AAA', fontSize: 13, marginTop: 6, lineHeight: 20 }}>{curEx.desc}</Text>
-                      : <Text style={{ color: '#444', fontSize: 10, marginTop: 4, textAlign: 'center' }}>tap for details</Text>
-                    }
-                  </TouchableOpacity>
-
-                  {/* Weight picker (strength only) */}
-                  {workoutMode !== 'hiit' && <View style={{ marginBottom: 10 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                      <Text style={{ fontSize: 10, letterSpacing: 2, color: '#666', textTransform: 'uppercase' }}>Weight used (optional)</Text>
-                      {selectedWeight !== null && (
-                        <TouchableOpacity onPress={() => applyWeight(null)}>
-                          <Text style={{ color: '#666', fontSize: 10, textDecorationLine: 'underline' }}>clear</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <TouchableOpacity onPress={() => { const next = selectedWeight === null ? 5 : Math.max(5, selectedWeight === 'BW' ? 5 : selectedWeight - 5); applyWeight(next); }}
-                        style={S.weightArrowBtn}>
-                        <Text style={{ color: '#AAA', fontSize: 20, fontWeight: '700' }}>−</Text>
-                      </TouchableOpacity>
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
-                        <View style={{ flexDirection: 'row', gap: 4, paddingVertical: 4 }}>
-                          {['BW', ...Array.from({ length: 80 }, (_, i) => (i + 1) * 5)].map(w => {
-                            const isActive = w === 'BW' ? selectedWeight === 'BW' : selectedWeight === w;
-                            return (
-                              <TouchableOpacity key={w} onPress={() => applyWeight(isActive ? null : w)} style={{
-                                minWidth: w === 'BW' ? 38 : 34, height: 30, borderRadius: 7, alignItems: 'center', justifyContent: 'center',
-                                borderWidth: 1.5, borderColor: isActive ? '#FF6B35' : 'rgba(255,255,255,0.06)',
-                                backgroundColor: isActive ? 'rgba(255,107,53,0.15)' : 'rgba(255,255,255,0.02)',
-                              }}>
-                                <Text style={{ fontSize: 11, fontWeight: isActive ? '700' : '500', color: isActive ? '#FF6B35' : '#555' }}>
-                                  {w === 'BW' ? 'BW' : w}
-                                </Text>
-                              </TouchableOpacity>
-                            );
-                          })}
-                        </View>
-                      </ScrollView>
-                      <TouchableOpacity onPress={() => { const next = selectedWeight === null ? 5 : selectedWeight === 'BW' ? 5 : Math.min(400, selectedWeight + 5); applyWeight(next); }}
-                        style={S.weightArrowBtn}>
-                        <Text style={{ color: '#AAA', fontSize: 20, fontWeight: '700' }}>+</Text>
-                      </TouchableOpacity>
-                    </View>
-                    {selectedWeight !== null && (
-                      <Text style={{ textAlign: 'center', marginTop: 4, fontSize: 14, fontWeight: '800', color: '#FF6B35' }}>
-                        {selectedWeight === 'BW' ? 'Bodyweight' : `${selectedWeight} lbs`}
-                      </Text>
-                    )}
-                  </View>}
-
-                  {/* Set tracker + PR */}
-                  {(() => {
-                    const sets = getCurrentExSets();
-                    const pr = getPR(curEx.name);
-                    if (sets.length === 0 && !pr) return null;
-                    return (
-                      <View style={{ marginBottom: 10 }}>
-                        {sets.length > 0 && (
-                          <View style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 10, padding: 10,
-                            borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)' }}>
-                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                              <Text style={{ fontSize: 9, letterSpacing: 2, color: '#888', textTransform: 'uppercase' }}>Sets completed</Text>
-                              {pr && (
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2,
-                                  borderRadius: 6, backgroundColor: 'rgba(243,156,18,0.12)', borderWidth: 1, borderColor: 'rgba(243,156,18,0.25)' }}>
-                                  <Text style={{ fontSize: 9, fontWeight: '800', color: '#F39C12' }}>PR</Text>
-                                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#F39C12' }}>{pr} lbs</Text>
-                                </View>
-                              )}
-                            </View>
-                            {sets.map((s, idx) => (
-                              <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-                                paddingVertical: 5, borderBottomWidth: idx < sets.length - 1 ? 1 : 0, borderBottomColor: 'rgba(255,255,255,0.04)' }}>
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#FF6B35', minWidth: 14 }}>{idx + 1}</Text>
-                                  <Text style={{ fontSize: 12, color: '#CCC' }}>
-                                    {workoutMode === 'hiit' ? `${s.reps}s` : `${s.reps} reps`}{s.weight ? ` @ ${s.weight === 'BW' ? 'BW' : s.weight + ' lbs'}` : ''}
-                                  </Text>
-                                </View>
-                                {s.weight && s.weight !== 'BW' && pr && s.weight >= pr && (
-                                  <View style={{ paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: 'rgba(243,156,18,0.1)' }}>
-                                    <Text style={{ fontSize: 8, fontWeight: '700', color: '#F39C12' }}>BEST</Text>
-                                  </View>
-                                )}
-                              </View>
-                            ))}
-                          </View>
-                        )}
-                        {sets.length === 0 && pr && (
-                          <View style={{ alignItems: 'flex-end' }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3,
-                              borderRadius: 6, backgroundColor: 'rgba(243,156,18,0.12)', borderWidth: 1, borderColor: 'rgba(243,156,18,0.25)' }}>
-                              <Text style={{ fontSize: 9, fontWeight: '800', color: '#F39C12' }}>PR</Text>
-                              <Text style={{ fontSize: 10, fontWeight: '700', color: '#F39C12' }}>{pr} lbs</Text>
-                            </View>
-                          </View>
-                        )}
+                <View style={{ gap: 10 }}>
+                  <T v="title">Pick your exercise</T>
+                  {options.map((opt, i) => (
+                    <Pressable key={opt.name} onPress={() => selectExercise(opt)} accessibilityRole="button"
+                      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14,
+                        borderRadius: R.panel, backgroundColor: pressed ? C.raised : C.surface })}>
+                      <Die value={i + 1} size={46} face={getGC(opt.group)} pip={C.ink} rim={null} />
+                      <View style={{ flex: 1 }}>
+                        <T v="strong">{opt.name}</T>
+                        <T v="small" color={getGC(opt.group)}>{exMeta(opt)}</T>
+                        {opt.desc ? <T v="small">{opt.desc}</T> : null}
                       </View>
-                    );
-                  })()}
+                    </Pressable>
+                  ))}
+                  <PushButton kind="light" icon="dice-multiple" label="Let the dice pick"
+                    onPress={() => selectExercise(options[Math.floor(Math.random() * options.length)])} />
                 </View>
               )}
 
-              {/* Workout complete */}
-              {done && (
-                <View style={{ alignItems: 'center', padding: 18, backgroundColor: 'rgba(255,107,53,0.1)',
-                  borderRadius: 14, borderWidth: 2, borderColor: '#FF6B35', marginBottom: 10 }}>
-                  <Text style={{ fontSize: 28, marginBottom: 4 }}>🏆</Text>
-                  <Text style={{ fontSize: 18, fontWeight: '900', color: '#FF6B35', marginBottom: 4 }}>WORKOUT COMPLETE!</Text>
-                  <Text style={{ color: '#BBB', fontSize: 13 }}>
-                    {totalRolls} {workoutMode === 'hiit' ? 'rounds' : 'rolls'} • {workoutMode === 'hiit' ? `${Math.floor(totalReps / 60)}m ${totalReps % 60}s` : `${totalReps} reps`} • {skipLog.length} skipped
-                  </Text>
-                </View>
+              {/* Weight (strength only) */}
+              {showResult && !isHiit && (
+                <Panel style={{ gap: 12 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <IconButton icon="minus" label="5 pounds less" bg={C.raised}
+                      onPress={() => applyWeight(typeof selectedWeight === 'number' ? Math.max(5, selectedWeight - 5) : 5)} />
+                    <View style={{ flex: 1, alignItems: 'center' }}>
+                      <T v="heading" color={selectedWeight === null ? C.muted : C.text}>
+                        {selectedWeight === null ? 'Add weight' : fmtWeight(selectedWeight)}
+                      </T>
+                      {pr ? <T v="small" color={C.yellow}>{selectedWeight === pr ? `Matches your best` : `Your best: ${pr} lbs`}</T> : null}
+                    </View>
+                    <IconButton icon="plus" label="5 pounds more" bg={C.raised}
+                      onPress={() => applyWeight(typeof selectedWeight === 'number' ? Math.min(400, selectedWeight + 5) : 5)} />
+                  </View>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                    {['BW', ...Array.from({ length: 80 }, (_, i) => (i + 1) * 5)].map(w => (
+                      <Chip key={w} on={selectedWeight === w} label={w === 'BW' ? 'Bodyweight' : `${w}`}
+                        onPress={() => applyWeight(selectedWeight === w ? null : w)} />
+                    ))}
+                  </ScrollView>
+                </Panel>
+              )}
+
+              {/* Sets so far */}
+              {showResult && exSets.length > 0 && (
+                <Panel style={{ gap: 8 }}>
+                  <T v="strong">{plural(exSets.length, 'set')} done</T>
+                  {exSets.map((s, idx) => (
+                    <View key={idx} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <T>{amount(s.reps)}{s.weight ? ` at ${fmtWeight(s.weight).toLowerCase()}` : ''}</T>
+                      {pr && typeof s.weight === 'number' && s.weight >= pr ? <T color={C.yellow} style={{ fontFamily: F.bold }}>Best</T> : null}
+                    </View>
+                  ))}
+                </Panel>
               )}
             </ScrollView>
 
-            {/* Bottom button */}
-            <View style={{ padding: 12, paddingBottom: 16 }}>
-              {!done ? (
-                <>
-                {curEx && !options && !rolling && !timerPhase && (
-                  <TouchableOpacity onPress={() => {
-                    rollsLeftRef.current += 1;
-                    rotTargetRef.current += 1;
-                    setRollsLeft(rollsLeftRef.current);
-                    setRotTarget(rotTargetRef.current);
-                    setGoalRolls(g => g + 1);
-                  }} style={{ marginBottom: 10, borderRadius: 14, borderWidth: 2, borderColor: '#FF6B35',
-                    backgroundColor: 'rgba(255,107,53,0.12)', padding: 13, alignItems: 'center' }}>
-                    <Text style={{ color: '#FF6B35', fontSize: 14, fontWeight: '800', letterSpacing: 2 }}>ADD ANOTHER SET</Text>
-                  </TouchableOpacity>
+            {!options && (
+              <View style={[S.footer, { flexDirection: 'row', gap: 10 }]}>
+                {done ? (
+                  <>
+                    <PushButton kind="quiet" label="Summary" onPress={() => setScreen('summary')} style={{ flex: 1 }} />
+                    <PushButton label="Go again" onPress={reset} style={{ flex: 1 }} />
+                  </>
+                ) : (
+                  <>
+                    {showResult && !timerPhase && (
+                      <PushButton kind="quiet" icon="plus" label="Set" style={{ flex: 2 }}
+                        onPress={() => {
+                          rollsLeftRef.current += 1;
+                          rotTargetRef.current += 1;
+                          setRollsLeft(rollsLeftRef.current);
+                          setRotTarget(rotTargetRef.current);
+                          setGoalRolls(g => g + 1);
+                        }} />
+                    )}
+                    <PushButton label={rollLabel} onPress={rollDice} disabled={rolling || !!timerPhase} style={{ flex: 5 }} />
+                  </>
                 )}
-                <TouchableOpacity onPress={rollDice} disabled={rolling || !!options || !!timerPhase} style={{ borderRadius: 16, overflow: 'hidden' }}>
-                  <LinearGradient
-                    colors={(rolling || options || timerPhase)
-                      ? ['rgba(255,107,53,0.2)', 'rgba(255,107,53,0.2)']
-                      : workoutMode === 'hiit' ? ['#E74C3C', '#C0392B'] : ['#FF6B35', '#FF2D2D']}
-                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                    style={{ padding: 17, alignItems: 'center' }}>
-                    <Text style={{ color: '#FFF', fontSize: 17, fontWeight: '800', letterSpacing: 3 }}>
-                      {rolling ? '🎲 ROLLING...'
-                        : options ? '👆 PICK EXERCISE'
-                        : (workoutMode === 'hiit' && timerPhase === 'go') ? '⚡ GO GO GO!'
-                        : (workoutMode === 'hiit' && timerPhase === 'rest') ? '😮‍💨 EASE UP...'
-                        : totalRolls === 0 ? (workoutMode === 'hiit' ? '⚡ FIRST ROUND' : '🎲 FIRST ROLL')
-                        : (workoutMode === 'hiit' ? '⚡ NEXT ROUND' : '🎲 ROLL AGAIN')}
-                    </Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-                </>
-              ) : (
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <BtnFull outline click={() => setScreen('summary')}>SUMMARY</BtnFull>
-                  <BtnFull click={reset}>AGAIN 🎲</BtnFull>
-                </View>
-              )}
-            </View>
+              </View>
+            )}
           </View>
         )}
 
         {/* ==================== SUMMARY ==================== */}
         {screen === 'summary' && (
-          <ScrollView contentContainerStyle={{ padding: 16, maxWidth: 520, alignSelf: 'center', width: '100%' }}>
-            <View style={S.screenHeader}>
-              <TouchableOpacity onPress={() => { reset(); setScreen('landing'); }} style={S.backBtn}>
-                <Text style={S.backBtnText}>← Home</Text>
-              </TouchableOpacity>
-              <Text style={[S.screenTitle, { color: '#FF6B35' }]}>SUMMARY</Text>
-              <View style={{ width: 55 }} />
-            </View>
+          <View style={{ flex: 1 }}>
+            <ScrollView contentContainerStyle={S.page}>
+              <Header title="Workout summary" onBack={() => { reset(); setScreen('landing'); }} />
 
-            {/* Stats grid */}
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 18 }}>
-              {[
-                { l: 'ROUNDS', v: totalRolls, i: '🎲' },
-                { l: workoutMode === 'hiit' ? 'TIME' : 'REPS', v: workoutMode === 'hiit' ? `${Math.floor(totalReps / 60)}:${String(totalReps % 60).padStart(2, '0')}` : totalReps, i: workoutMode === 'hiit' ? '⏱️' : '💪' },
-                { l: 'UNIQUE', v: [...new Set(log.map(e => e.name))].length, i: '📋' },
-                { l: 'SKIPPED', v: skipLog.length, i: '⏭️' },
-              ].map((s, i) => (
-                <View key={i} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 10, padding: 12,
-                  alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,107,53,0.08)' }}>
-                  <Text style={{ fontSize: 18 }}>{s.i}</Text>
-                  <Text style={{ fontSize: 21, fontWeight: '900', color: '#FF6B35' }}>{s.v}</Text>
-                  <Text style={{ fontSize: 8, color: '#555', letterSpacing: 1.5 }}>{s.l}</Text>
+              <View style={{ flexDirection: 'row', backgroundColor: C.yellow, borderRadius: R.tray, paddingVertical: 22, paddingHorizontal: 8, marginBottom: 30 }}>
+                <Stat color={C.ink} labelColor={C.ink} value={totalRolls} label={isHiit ? 'rounds' : 'rolls'} />
+                <Stat color={C.ink} labelColor={C.ink} value={isHiit ? fmtTime(totalReps) : totalReps} label={isHiit ? 'time' : 'reps'} />
+                <Stat color={C.ink} labelColor={C.ink} value={uniqueCount} label="exercises" />
+                <Stat color={C.ink} labelColor={C.ink} value={skipLog.length} label="skipped" />
+              </View>
+
+              <Section title="Muscles worked">
+                <View style={{ gap: 14 }}>
+                  {BODY_PART_CONFIG.filter(g => log.some(e => e.group === g.id)).map(g => {
+                    const r = log.filter(e => e.group === g.id).reduce((a, b) => a + b.reps, 0);
+                    return (
+                      <View key={g.id} style={{ gap: 6 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                          <T style={{ fontFamily: F.bold }}>{g.label}</T>
+                          <T color={C.muted}>{amount(r)}</T>
+                        </View>
+                        <Bar value={totalReps > 0 ? r / totalReps : 0} color={g.color} height={14} track={C.surface} />
+                      </View>
+                    );
+                  })}
                 </View>
-              ))}
-            </View>
+              </Section>
 
-            <SL>MUSCLE BREAKDOWN</SL>
-            <View style={{ gap: 5, marginBottom: 18 }}>
-              {BODY_PART_CONFIG.filter(g => selSubs[g.id]).map(g => {
-                const r = log.filter(e => e.group === g.id).reduce((a, b) => a + b.reps, 0);
-                const p = totalReps > 0 ? (r / totalReps) * 100 : 0;
-                return (
-                  <View key={g.id}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 2 }}>
-                      <Text style={{ fontSize: 12, color: '#BBB' }}>{g.icon} {g.label}</Text>
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: g.color }}>{workoutMode === 'hiit' ? `${r}s` : `${r} reps`}</Text>
-                    </View>
-                    <View style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
-                      <View style={{ width: `${p}%`, height: '100%', borderRadius: 2, backgroundColor: g.color }} />
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
+              {skipLog.length > 0 && (
+                <Section title="You kept dodging these">
+                  <Panel style={{ gap: 10 }}>
+                    {Object.entries(skipLog.reduce((acc, s) => { acc[s.name] = (acc[s.name] || 0) + 1; return acc; }, {}))
+                      .sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, count]) => (
+                        <View key={name} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+                          <T style={{ flex: 1 }}>{name}</T>
+                          <T color={C.muted}>{plural(count, 'skip')}</T>
+                        </View>
+                      ))}
+                  </Panel>
+                </Section>
+              )}
 
-            {skipLog.length > 0 && (
-              <>
-                <SL>MOST SKIPPED EXERCISES</SL>
-                <View style={{ marginBottom: 18 }}>
-                  {Object.entries(skipLog.reduce((acc, s) => { acc[s.name] = (acc[s.name] || 0) + 1; return acc; }, {}))
-                    .sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, count], i) => (
-                    <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 8,
-                      backgroundColor: i % 2 === 0 ? 'rgba(255,255,255,0.02)' : 'transparent', borderRadius: 6 }}>
-                      <Text style={{ fontSize: 13, color: '#DDD' }}>{name}</Text>
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: '#E74C3C' }}>⏭️ {count}x</Text>
+              <Section title="Every roll">
+                <Panel style={{ gap: 12 }}>
+                  {log.map((ex, i) => (
+                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                      <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: getGC(ex.group) }} />
+                      <View style={{ flex: 1 }}>
+                        <T>{ex.name}</T>
+                        <T v="small">{getSL(ex.sub)}{ex.weight ? `, ${fmtWeight(ex.weight).toLowerCase()}` : ''}</T>
+                      </View>
+                      <T style={{ fontFamily: F.bold }}>{amount(ex.reps)}</T>
                     </View>
                   ))}
-                </View>
-              </>
-            )}
-
-            <SL>FULL LOG</SL>
-            <View style={{ marginBottom: 18 }}>
-              {log.map((ex, i) => (
-                <View key={i} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-                  padding: 7, backgroundColor: i % 2 === 0 ? 'rgba(255,255,255,0.02)' : 'transparent', borderRadius: 5 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                    <Text style={{ color: '#444', fontSize: 10, fontWeight: '700', minWidth: 18 }}>{i + 1}</Text>
-                    <View>
-                      <Text style={{ fontSize: 13, fontWeight: '600', color: '#DDD' }}>{ex.name}</Text>
-                      <Text style={{ fontSize: 9, color: '#555' }}>
-                        {getSL(ex.sub)}{ex.weight ? ` • ${ex.weight === 'BW' ? 'BW' : ex.weight + ' lbs'}` : ''}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#FF6B35' }}>{workoutMode === 'hiit' ? `${ex.reps}s` : ex.reps}</Text>
-                </View>
-              ))}
+                </Panel>
+              </Section>
+            </ScrollView>
+            <View style={[S.footer, { flexDirection: 'row', gap: 10 }]}>
+              <PushButton kind="quiet" label="Home" onPress={() => { reset(); setScreen('landing'); }} style={{ flex: 1 }} />
+              <PushButton label="Go again" onPress={() => { reset(); setScreen('workout'); }} style={{ flex: 1 }} />
             </View>
-
-            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 24 }}>
-              <BtnFull outline click={() => { reset(); setScreen('landing'); }}>HOME</BtnFull>
-              <BtnFull click={() => { reset(); setScreen('workout'); }}>{workoutMode === 'hiit' ? 'GO AGAIN ⚡' : 'ROLL AGAIN 🎲'}</BtnFull>
-            </View>
-          </ScrollView>
+          </View>
         )}
 
         {/* ==================== HISTORY ==================== */}
         {screen === 'history' && (
-          <ScrollView contentContainerStyle={{ padding: 16, maxWidth: 520, alignSelf: 'center', width: '100%' }}>
-            <View style={S.screenHeader}>
-              <TouchableOpacity onPress={() => setScreen('landing')} style={S.backBtn}>
-                <Text style={S.backBtnText}>← Home</Text>
-              </TouchableOpacity>
-              <Text style={[S.screenTitle, { color: '#FF6B35' }]}>PREVIOUS WORKOUTS</Text>
-              <View style={{ width: 55 }} />
-            </View>
-
-            <BodyHeatmap workoutHistory={workoutHistory} />
-
+          <ScrollView contentContainerStyle={S.page}>
+            <Header title="Past workouts" onBack={() => setScreen('landing')} />
             {workoutHistory.length === 0 ? (
-              <View style={{ alignItems: 'center', paddingVertical: 60, paddingHorizontal: 20 }}>
-                <Text style={{ fontSize: 48, marginBottom: 12 }}>🎲</Text>
-                <Text style={{ color: '#666', fontSize: 14, fontWeight: '600' }}>No workouts yet</Text>
-                <Text style={{ color: '#444', fontSize: 12, marginTop: 4 }}>Complete a workout and it'll show up here</Text>
-                <TouchableOpacity onPress={() => setScreen('setup')} style={{ marginTop: 16, borderRadius: 12, overflow: 'hidden' }}>
-                  <LinearGradient colors={['#FF6B35', '#FF2D2D']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                    style={{ paddingVertical: 12, paddingHorizontal: 24 }}>
-                    <Text style={{ color: '#FFF', fontSize: 14, fontWeight: '700' }}>START FIRST WORKOUT</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
+              <View style={{ alignItems: 'center', paddingVertical: 50, gap: 16 }}>
+                <Die value={1} size={88} />
+                <T v="heading" center>Nothing logged yet</T>
+                <T center color={C.muted}>Finish a workout and it shows up here.</T>
+                <PushButton label="Start first workout" onPress={startSetup} style={{ alignSelf: 'stretch' }} />
               </View>
             ) : (
-              <View style={{ gap: 12 }}>
-                {workoutHistory.map((w, i) => (
-                  <View key={w.id} style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 14, padding: 16,
-                    borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)' }}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                      <View>
-                        <Text style={{ fontSize: 14, fontWeight: '800', color: '#FFF' }}>{formatDate(w.date)}</Text>
-                        <Text style={{ fontSize: 10, color: '#666', marginTop: 1 }}>{w.time || formatTime(w.date)}</Text>
-                      </View>
-                      <View style={{ flexDirection: 'row', gap: 12 }}>
-                        {[{ v: w.totalRolls, l: 'ROLLS' }, { v: w.totalReps, l: 'REPS' }, { v: w.uniqueExercises, l: 'UNIQUE' }].map((s, j) => (
-                          <View key={j} style={{ alignItems: 'center' }}>
-                            <Text style={{ fontSize: 16, fontWeight: '800', color: '#FF6B35' }}>{s.v}</Text>
-                            <Text style={{ fontSize: 8, color: '#555', letterSpacing: 1 }}>{s.l}</Text>
+              <>
+                <BodyHeatmap workoutHistory={workoutHistory} />
+                <Section title="Workouts">
+                  <View style={{ gap: 12 }}>
+                    {workoutHistory.map((w, i) => {
+                      const hiit = w.mode === 'hiit';
+                      const total = (w.muscles || []).reduce((a, m) => a + m.reps, 0);
+                      return (
+                        <Panel key={w.id || i}>
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                            <T v="heading">{formatDate(w.date)}</T>
+                            <T v="small">{w.time || formatTime(w.date)}</T>
                           </View>
-                        ))}
-                      </View>
-                    </View>
-                    <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap', marginBottom: w.log?.length > 0 ? 8 : 0 }}>
-                      {w.muscles?.map(m => (
-                        <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3,
-                          borderRadius: 8, backgroundColor: m.color + '15', borderWidth: 1, borderColor: m.color + '30' }}>
-                          <Text style={{ fontSize: 10 }}>{m.icon}</Text>
-                          <Text style={{ fontSize: 10, color: m.color, fontWeight: '700' }}>{m.reps}</Text>
-                        </View>
-                      ))}
-                    </View>
-                    {w.log?.length > 0 && <HistoryLogExpander log={w.log} getSL={getSL} getGC={getGC} />}
+                          <T color={C.muted} style={{ marginTop: 2 }}>
+                            {[hiit ? `HIIT for ${fmtTime(w.totalReps)}` : plural(w.totalReps, 'rep'),
+                              plural(w.totalRolls, hiit ? 'round' : 'roll'), plural(w.uniqueExercises, 'exercise')].join(', ')}
+                          </T>
+                          {/* Share of the workout per muscle */}
+                          {total > 0 && (
+                            <>
+                              <View style={{ flexDirection: 'row', gap: 3, height: 14, marginTop: 14, borderRadius: 7, overflow: 'hidden' }}>
+                                {w.muscles.map(m => <View key={m.id} style={{ flex: m.reps, backgroundColor: getGC(m.id) }} />)}
+                              </View>
+                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, marginTop: 10 }}>
+                                {w.muscles.map(m => (
+                                  <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: getGC(m.id) }} />
+                                    <T v="small" color={C.text}>{m.label} {hiit ? `${m.reps}s` : m.reps}</T>
+                                  </View>
+                                ))}
+                              </View>
+                            </>
+                          )}
+                          {w.log?.length > 0 && <HistoryLogExpander log={w.log} isHiit={hiit} getSL={getSL} getGC={getGC} />}
+                        </Panel>
+                      );
+                    })}
                   </View>
-                ))}
-                <TouchableOpacity onPress={() => {
-                  Alert.alert('Clear History', 'Delete all workout history?', [
+                </Section>
+                <TextButton label="Clear history" color={C.danger} onPress={() => {
+                  Alert.alert('Clear history?', 'This deletes every workout you have logged. It cannot be undone.', [
                     { text: 'Cancel', style: 'cancel' },
-                    { text: 'Delete', style: 'destructive', onPress: async () => {
+                    { text: 'Clear history', style: 'destructive', onPress: async () => {
                       // Delete all workout docs from Firestore
                       if (user) {
                         const snap = await getDocs(collection(db, 'users', user.uid, 'workouts'));
@@ -2088,11 +1651,8 @@ export default function App() {
                       setWorkoutHistory([]);
                     }},
                   ]);
-                }} style={{ padding: 10, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(231,76,60,0.2)',
-                  backgroundColor: 'rgba(231,76,60,0.06)', alignItems: 'center', marginTop: 8 }}>
-                  <Text style={{ color: '#E74C3C', fontSize: 12, fontWeight: '600' }}>Clear History</Text>
-                </TouchableOpacity>
-              </View>
+                }} />
+              </>
             )}
           </ScrollView>
         )}
@@ -2100,282 +1660,123 @@ export default function App() {
         {/* ==================== ADD EXERCISE ==================== */}
         {screen === 'addExercise' && (
           <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            <ScrollView contentContainerStyle={{ padding: 16, maxWidth: 520, alignSelf: 'center', width: '100%' }}>
-              <View style={S.screenHeader}>
-                <TouchableOpacity onPress={() => { resetAddForm(); setScreen('landing'); }} style={S.backBtn}>
-                  <Text style={S.backBtnText}>← Home</Text>
-                </TouchableOpacity>
-                <Text style={[S.screenTitle, { color: '#2ECC71' }]}>ADD EXERCISE</Text>
-                <View style={{ width: 55 }} />
-              </View>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={S.page}>
+              <Header title={editingId ? 'Edit exercise' : 'My exercises'} onBack={() => { resetAddForm(); setScreen('landing'); }} />
 
               {addSuccess ? (
-                <View style={{ padding: 10, borderRadius: 10, backgroundColor: 'rgba(46,204,113,0.12)',
-                  borderWidth: 1, borderColor: 'rgba(46,204,113,0.3)', marginBottom: 14 }}>
-                  <Text style={{ color: '#2ECC71', fontSize: 13, fontWeight: '600', textAlign: 'center' }}>{addSuccess}</Text>
-                </View>
+                <Pop key={addSuccess} style={{ padding: 14, borderRadius: R.control, backgroundColor: C.green, marginBottom: 18 }}>
+                  <T center color={C.ink} accessibilityLiveRegion="polite" style={{ fontFamily: F.bold }}>{addSuccess}</T>
+                </Pop>
               ) : null}
 
-              <View style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 14, padding: 18,
-                borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)', marginBottom: 20 }}>
-                <SL>{editingId ? 'EDIT EXERCISE' : 'NEW EXERCISE'}</SL>
-
-                {/* Muscle Group */}
-                <Text style={S.formLabel}>Muscle Group</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+              <Panel style={{ marginBottom: 30 }}>
+                <T style={[S.label, { marginTop: 0 }]}>Muscle group</T>
+                <View style={S.wrap}>
                   {BODY_PART_CONFIG.map(g => (
-                    <TouchableOpacity key={g.id} onPress={() => { setAddGroup(g.id); setAddSub(''); }} style={{
-                      paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10,
-                      borderWidth: 2, borderColor: addGroup === g.id ? '#2ECC71' : 'rgba(255,255,255,0.08)',
-                      backgroundColor: addGroup === g.id ? 'rgba(46,204,113,0.12)' : 'rgba(255,255,255,0.03)',
-                    }}>
-                      <Text style={{ fontSize: 12, fontWeight: '600', color: addGroup === g.id ? '#2ECC71' : '#666' }}>
-                        {g.icon} {g.label}
-                      </Text>
-                    </TouchableOpacity>
+                    <Chip key={g.id} on={addGroup === g.id} color={g.color} label={g.label} onPress={() => { setAddGroup(g.id); setAddSub(''); }} />
                   ))}
                 </View>
 
-                {/* Sub-muscle */}
-                {addGroup && (
+                {!!addGroup && (
                   <>
-                    <Text style={[S.formLabel, { marginTop: 12 }]}>Specific Muscle</Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+                    <T style={S.label}>Specific muscle</T>
+                    <View style={S.wrap}>
                       {availableSubs.map(s => (
-                        <TouchableOpacity key={s.id} onPress={() => setAddSub(s.id)} style={{
-                          paddingHorizontal: 12, paddingVertical: 7, borderRadius: 18,
-                          borderWidth: 1.5, borderColor: addSub === s.id ? '#2ECC71' : 'rgba(255,255,255,0.08)',
-                          backgroundColor: addSub === s.id ? 'rgba(46,204,113,0.12)' : 'rgba(255,255,255,0.03)',
-                        }}>
-                          <Text style={{ fontSize: 12, fontWeight: '600', color: addSub === s.id ? '#2ECC71' : '#666' }}>{s.label}</Text>
-                        </TouchableOpacity>
+                        <Chip key={s.id} on={addSub === s.id} color={getGC(addGroup)} label={s.label} onPress={() => setAddSub(s.id)} />
                       ))}
                     </View>
                   </>
                 )}
 
-                {/* Equipment */}
-                {addSub && (
+                {!!addSub && (
                   <>
-                    <Text style={[S.formLabel, { marginTop: 12 }]}>Equipment</Text>
-                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <T style={S.label}>Equipment</T>
+                    <View style={S.wrap}>
                       {EQUIP.map(eq => (
-                        <TouchableOpacity key={eq.id} onPress={() => setAddEquip(eq.id)} style={{
-                          flex: 1, padding: 10, borderRadius: 10, alignItems: 'center',
-                          borderWidth: 2, borderColor: addEquip === eq.id ? '#2ECC71' : 'rgba(255,255,255,0.08)',
-                          backgroundColor: addEquip === eq.id ? 'rgba(46,204,113,0.12)' : 'rgba(255,255,255,0.03)',
-                        }}>
-                          <Text style={{ fontSize: 18 }}>{eq.icon}</Text>
-                          <Text style={{ fontSize: 11, color: addEquip === eq.id ? '#2ECC71' : '#666', fontWeight: '600', marginTop: 2, textAlign: 'center' }}>
-                            {eq.label}
-                          </Text>
-                        </TouchableOpacity>
+                        <Chip key={eq.id} on={addEquip === eq.id} icon={eq.icon} label={eq.label} onPress={() => setAddEquip(eq.id)} />
                       ))}
                     </View>
                   </>
                 )}
 
-                {/* Name */}
-                {addEquip && (
+                {!!addEquip && (
                   <>
-                    <Text style={[S.formLabel, { marginTop: 12 }]}>Exercise Name</Text>
-                    <TextInput
-                      value={addName} onChangeText={setAddName}
-                      placeholder="e.g. Standing Arnold Press"
-                      placeholderTextColor="#444"
-                      style={S.textInput}
-                    />
+                    <T style={S.label}>Name</T>
+                    <TextInput value={addName} onChangeText={setAddName} accessibilityLabel="Exercise name"
+                      placeholder="Standing Arnold Press" placeholderTextColor={C.muted} style={S.input} />
                   </>
                 )}
 
-                {/* Description */}
-                {addName.trim() && (
+                {!!addName.trim() && (
                   <>
-                    <Text style={[S.formLabel, { marginTop: 12 }]}>Description (optional)</Text>
-                    <TextInput
-                      value={addDesc} onChangeText={setAddDesc}
-                      placeholder="Quick tip on form or execution..."
-                      placeholderTextColor="#444"
-                      multiline numberOfLines={2}
-                      style={[S.textInput, { height: 70, textAlignVertical: 'top' }]}
-                    />
+                    <T style={S.label}>Form tip (optional)</T>
+                    <TextInput value={addDesc} onChangeText={setAddDesc} accessibilityLabel="Form tip, optional"
+                      placeholder="Keep your elbows tucked" placeholderTextColor={C.muted}
+                      multiline numberOfLines={2} style={[S.input, { height: 84, textAlignVertical: 'top' }]} />
                   </>
                 )}
 
-                {/* Save */}
-                <TouchableOpacity onPress={handleSaveExercise}
-                  disabled={!addGroup || !addSub || !addEquip || !addName.trim()}
-                  style={{ borderRadius: 12, overflow: 'hidden', marginTop: 16 }}>
-                  <LinearGradient
-                    colors={(!addGroup || !addSub || !addEquip || !addName.trim())
-                      ? ['rgba(255,255,255,0.06)', 'rgba(255,255,255,0.06)']
-                      : ['#2ECC71', '#27AE60']}
-                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                    style={{ padding: 14, alignItems: 'center' }}>
-                    <Text style={{ color: (!addGroup || !addSub || !addEquip || !addName.trim()) ? '#555' : '#FFF',
-                      fontSize: 15, fontWeight: '700' }}>
-                      {editingId ? '💾 UPDATE EXERCISE' : '➕ ADD EXERCISE'}
-                    </Text>
-                  </LinearGradient>
-                </TouchableOpacity>
+                <PushButton label={editingId ? 'Save changes' : 'Add exercise'} onPress={handleSaveExercise}
+                  disabled={!addGroup || !addSub || !addEquip || !addName.trim()} style={{ marginTop: 20 }} />
+                {editingId && <TextButton label="Cancel" onPress={resetAddForm} style={{ marginTop: 6 }} />}
+              </Panel>
 
-                {editingId && (
-                  <TouchableOpacity onPress={resetAddForm} style={{ padding: 10, alignItems: 'center', marginTop: 8 }}>
-                    <Text style={{ color: '#999', fontSize: 12 }}>Cancel Edit</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {/* Custom exercises list */}
               {customExercises.length > 0 && (
-                <>
-                  <SL>MY EXERCISES — {customExercises.length}</SL>
-                  <View style={{ gap: 8 }}>
-                    {customExercises.map((ex) => {
-                      const gConfig = BODY_PART_CONFIG.find(g => g.id === ex.group);
-                      const color = gConfig?.color || '#FF6B35';
-                      return (
-                        <View key={ex.id} style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 12, padding: 14,
-                          borderWidth: 1, borderColor: color + '22' }}>
-                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                            <View style={{ flex: 1 }}>
-                              <Text style={{ fontSize: 9, letterSpacing: 2, color, textTransform: 'uppercase', marginBottom: 2 }}>
-                                {getSL(ex.sub)} • {EQUIP.find(e => e.id === ex.equip)?.label}
-                              </Text>
-                              <Text style={{ fontSize: 15, fontWeight: '700', color: '#FFF' }}>{ex.name}</Text>
-                              {ex.desc ? <Text style={{ fontSize: 12, color: '#888', marginTop: 3 }}>{ex.desc}</Text> : null}
-                            </View>
-                            <View style={{ flexDirection: 'row', gap: 6, marginLeft: 10 }}>
-                              <TouchableOpacity onPress={() => handleEditExercise(ex)} style={{
-                                paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6,
-                                borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
-                                backgroundColor: 'rgba(255,255,255,0.04)' }}>
-                                <Text style={{ color: '#AAA', fontSize: 11 }}>Edit</Text>
-                              </TouchableOpacity>
-                              <TouchableOpacity onPress={() => handleDeleteExercise(ex.id)} style={{
-                                paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6,
-                                borderWidth: 1, borderColor: 'rgba(231,76,60,0.2)',
-                                backgroundColor: 'rgba(231,76,60,0.06)' }}>
-                                <Text style={{ color: '#E74C3C', fontSize: 11 }}>Delete</Text>
-                              </TouchableOpacity>
-                            </View>
-                          </View>
+                <Section title={`${plural(customExercises.length, 'exercise')} added`}>
+                  <View style={{ gap: 10 }}>
+                    {customExercises.map((ex) => (
+                      <Panel key={ex.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <View style={{ flex: 1 }}>
+                          <T v="strong">{ex.name}</T>
+                          <T v="small" color={getGC(ex.group)}>{exMeta(ex)}</T>
+                          {ex.desc ? <T v="small">{ex.desc}</T> : null}
                         </View>
-                      );
-                    })}
+                        <IconButton icon="pencil" label={`Edit ${ex.name}`} bg={C.raised} onPress={() => handleEditExercise(ex)} />
+                        <IconButton icon="trash-can-outline" label={`Delete ${ex.name}`} bg={C.raised} color={C.danger} onPress={() => handleDeleteExercise(ex.id)} />
+                      </Panel>
+                    ))}
                   </View>
-                </>
+                </Section>
               )}
-              <View style={{ height: 40 }} />
             </ScrollView>
           </KeyboardAvoidingView>
         )}
 
         {/* ==================== SETTINGS ==================== */}
         {screen === 'settings' && (
-          <ScrollView contentContainerStyle={{ padding: 16, maxWidth: 520, alignSelf: 'center', width: '100%' }}>
-            <View style={S.screenHeader}>
-              <TouchableOpacity onPress={() => setScreen('landing')} style={S.backBtn}>
-                <Text style={S.backBtnText}>← Home</Text>
-              </TouchableOpacity>
-              <Text style={S.screenTitle}>SETTINGS</Text>
-              <View style={{ width: 55 }} />
-            </View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[S.page, { gap: 14 }]}>
+            <View style={{ marginBottom: -14 }}><Header title="Settings" onBack={() => setScreen('landing')} /></View>
 
-            {/* Account info */}
-            <View style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 14, padding: 20,
-              borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)', marginBottom: 16 }}>
-              <Text style={{ fontSize: 10, letterSpacing: 2, color: '#555', textTransform: 'uppercase', marginBottom: 10 }}>ACCOUNT</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-                <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,107,53,0.15)',
-                  alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 16, fontWeight: '800', color: '#FF6B35' }}>{(user?.email || '?').slice(0, 2).toUpperCase()}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#EEE' }}>{user?.email}</Text>
-                  <Text style={{ fontSize: 11, color: '#555', marginTop: 2 }}>
-                    {isPremium ? 'Diced Pro' : `Free Trial — ${Math.max(0, TRIAL_LIMIT - workoutHistory.length)} workouts left`}
-                  </Text>
-                </View>
-              </View>
-              <View style={{ flexDirection: 'row', gap: 12 }}>
-                <View style={{ flex: 1, padding: 10, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.03)', alignItems: 'center' }}>
-                  <Text style={{ fontSize: 18, fontWeight: '800', color: '#FF6B35' }}>{workoutHistory.length}</Text>
-                  <Text style={{ fontSize: 9, color: '#555', letterSpacing: 1 }}>WORKOUTS</Text>
-                </View>
-                <View style={{ flex: 1, padding: 10, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.03)', alignItems: 'center' }}>
-                  <Text style={{ fontSize: 18, fontWeight: '800', color: '#3498DB' }}>{userProfile?.joined || '—'}</Text>
-                  <Text style={{ fontSize: 9, color: '#555', letterSpacing: 1 }}>JOINED</Text>
-                </View>
-              </View>
-            </View>
+            <Panel>
+              <T v="strong">{user?.email}</T>
+              <T color={C.muted}>{isPremium ? 'Diced Pro' : `Free trial, ${plural(trialLeft, 'workout')} left`}</T>
+              <T color={C.muted}>{plural(workoutHistory.length, 'workout')} logged{userProfile?.joined ? `, joined ${formatDate(`${userProfile.joined}T12:00:00`)}` : ''}</T>
+              <PushButton kind="quiet" icon="logout" label="Sign out" onPress={handleSignOut} style={{ marginTop: 18 }} />
+            </Panel>
 
-            {/* Sign out */}
-            <TouchableOpacity onPress={handleSignOut} style={{
-              backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 14, padding: 16,
-              borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)', marginBottom: 16,
-              flexDirection: 'row', alignItems: 'center', gap: 12,
-            }}>
-              <Text style={{ fontSize: 18 }}>🚪</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 14, fontWeight: '700', color: '#EEE' }}>Sign Out</Text>
-                <Text style={{ fontSize: 11, color: '#555' }}>You can sign back in anytime</Text>
-              </View>
-              <Text style={{ color: '#444', fontSize: 16 }}>→</Text>
-            </TouchableOpacity>
-
-            {/* Delete account */}
-            <View style={{ backgroundColor: 'rgba(231,76,60,0.04)', borderRadius: 14, padding: 20,
-              borderWidth: 1, borderColor: 'rgba(231,76,60,0.15)', marginBottom: 16 }}>
-              <Text style={{ fontSize: 10, letterSpacing: 2, color: '#E74C3C', textTransform: 'uppercase', marginBottom: 8 }}>DANGER ZONE</Text>
-              <Text style={{ fontSize: 14, fontWeight: '700', color: '#EEE', marginBottom: 4 }}>Delete Account</Text>
-              <Text style={{ fontSize: 12, color: '#666', marginBottom: 14, lineHeight: 18 }}>
-                Permanently delete your account, workout history, and all data. This cannot be undone.
-              </Text>
-
+            <Panel>
+              <T v="strong">Delete account</T>
+              <T color={C.muted} style={{ marginTop: 4 }}>
+                Permanently deletes your account, workout history and custom exercises. This can't be undone.
+              </T>
               {!deleteConfirming ? (
-                <TouchableOpacity onPress={() => setDeleteConfirming(true)} style={{
-                  padding: 12, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(231,76,60,0.25)',
-                  backgroundColor: 'rgba(231,76,60,0.08)', alignItems: 'center',
-                }}>
-                  <Text style={{ color: '#E74C3C', fontSize: 13, fontWeight: '700' }}>Delete My Account</Text>
-                </TouchableOpacity>
+                <TextButton label="Delete my account" color={C.danger} onPress={() => setDeleteConfirming(true)} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
               ) : (
-                <View>
-                  <Text style={{ fontSize: 12, color: '#E74C3C', fontWeight: '600', marginBottom: 8 }}>Enter your password to confirm:</Text>
-                  <TextInput
-                    value={deletePassword} onChangeText={setDeletePassword}
-                    placeholder="Your password"
-                    placeholderTextColor="#444"
-                    secureTextEntry
-                    style={[S.textInput, { borderColor: 'rgba(231,76,60,0.2)', marginBottom: 8 }]}
-                  />
-                  {deleteError ? <Text style={{ color: '#E74C3C', fontSize: 11, marginBottom: 8 }}>{deleteError}</Text> : null}
-                  <View style={{ flexDirection: 'row', gap: 10 }}>
-                    <TouchableOpacity onPress={() => { setDeleteConfirming(false); setDeletePassword(''); setDeleteError(''); }}
-                      style={{ flex: 1, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
-                        backgroundColor: 'rgba(255,255,255,0.04)', alignItems: 'center' }}>
-                      <Text style={{ color: '#888', fontSize: 13, fontWeight: '600' }}>Cancel</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={handleDeleteAccount} disabled={deleteLoading}
-                      style={{ flex: 1, padding: 12, borderRadius: 10, backgroundColor: '#E74C3C', alignItems: 'center' }}>
-                      {deleteLoading
-                        ? <ActivityIndicator color="#FFF" size="small" />
-                        : <Text style={{ color: '#FFF', fontSize: 13, fontWeight: '700' }}>Delete Forever</Text>
-                      }
-                    </TouchableOpacity>
+                <>
+                  <T style={S.label}>Enter your password to confirm</T>
+                  <TextInput value={deletePassword} onChangeText={setDeletePassword} accessibilityLabel="Password"
+                    placeholder="Your password" placeholderTextColor={C.muted} secureTextEntry style={S.input} />
+                  {deleteError ? <T color={C.danger} style={{ marginTop: 8 }}>{deleteError}</T> : null}
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+                    <PushButton kind="quiet" label="Cancel" style={{ flex: 1 }}
+                      onPress={() => { setDeleteConfirming(false); setDeletePassword(''); setDeleteError(''); }} />
+                    <PushButton label="Delete" busy={deleteLoading} onPress={handleDeleteAccount} style={{ flex: 1 }} />
                   </View>
-                </View>
+                </>
               )}
-            </View>
+            </Panel>
 
-            {/* App info */}
-            <View style={{ alignItems: 'center', paddingVertical: 20 }}>
-              <Text style={{ fontSize: 28, fontWeight: '900', fontStyle: 'italic', color: '#FF6B35' }}>DICED</Text>
-              <Text style={{ color: '#FF6B35', fontSize: 8, letterSpacing: 4, fontWeight: '700' }}>FITNESS</Text>
-              <Text style={{ color: '#333', fontSize: 10, marginTop: 8 }}>Version 5.3</Text>
-              <Text style={{ color: '#333', fontSize: 10, marginTop: 2 }}>Made with love in LA</Text>
-            </View>
+            <T v="small" center style={{ marginTop: 12 }}>Diced 5.3, made with love in LA</T>
           </ScrollView>
         )}
 
@@ -2384,173 +1785,90 @@ export default function App() {
       {/* ==================== ONBOARDING ==================== */}
       {showOnboarding && (() => {
         const steps = [
-          {
-            icon: '🎲',
-            title: 'ROLL THE DICE',
-            text: 'Every workout is different. Roll the dice and the number decides your reps — or in HIIT mode, your interval time.',
-            color: '#FF6B35',
-          },
-          {
-            icon: '💪',
-            title: 'PICK YOUR EXERCISE',
-            text: 'Choose from 3 random exercises each roll. Select your target muscles and equipment in setup to personalize your pool.',
-            color: '#E74C3C',
-          },
-          {
-            icon: '⚡',
-            title: 'TWO MODES',
-            text: 'Strength mode for rep-based lifting. HIIT mode for timed cardio intervals. Switch between them on the setup screen.',
-            color: '#3498DB',
-          },
-          {
-            icon: '📊',
-            title: 'TRACK EVERYTHING',
-            text: 'Every roll, rep, and weight gets logged. Check your workout history and body heatmap to see your progress over time.',
-            color: '#2ECC71',
-          },
-          {
-            icon: '🔥',
-            title: "LET'S GET DICED",
-            text: "You've got 10 free workouts to try it out. Hit Start Workout and roll your first dice!",
-            color: '#FF6B35',
-          },
+          { title: 'Roll the dice', color: C.yellow,
+            text: 'The number you roll is how many reps you do. In HIIT mode, it sets your timer.' },
+          { title: 'Pick your exercise', color: GROUP_COLORS.chest,
+            text: 'You get five random choices from the muscles and equipment you picked. Too hard to choose? Let the dice pick.' },
+          { title: 'Go two ways', color: C.blue,
+            text: 'Strength mode counts reps. HIIT mode runs timed rounds with rest in between.' },
+          { title: 'See it add up', color: C.green,
+            text: 'Every roll, rep and weight is logged, so you can see which muscles are fresh and which are slacking.' },
+          { title: "Let's get diced", color: GROUP_COLORS.arms,
+            text: `You've got ${TRIAL_LIMIT} free workouts to try it out.` },
         ];
         const step = steps[onboardingStep];
         const isLast = onboardingStep === steps.length - 1;
         return (
-          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center', alignItems: 'center', padding: 24, zIndex: 999 }}>
-            <View style={{ width: '100%', maxWidth: 380, alignItems: 'center' }}>
-              <Text style={{ fontSize: 72, marginBottom: 16 }}>{step.icon}</Text>
-              <Text style={{ fontSize: 24, fontWeight: '900', color: step.color, marginBottom: 8, letterSpacing: 1, textAlign: 'center' }}>{step.title}</Text>
-              <Text style={{ fontSize: 15, color: '#BBB', textAlign: 'center', lineHeight: 22, marginBottom: 32, paddingHorizontal: 10 }}>{step.text}</Text>
-
-              {/* Step dots */}
-              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 28 }}>
-                {steps.map((_, i) => (
-                  <View key={i} style={{ width: i === onboardingStep ? 24 : 8, height: 8, borderRadius: 4, backgroundColor: i === onboardingStep ? step.color : 'rgba(255,255,255,0.15)' }} />
-                ))}
-              </View>
-
-              <TouchableOpacity onPress={() => {
-                if (isLast) { setShowOnboarding(false); }
-                else { setOnboardingStep(onboardingStep + 1); }
-              }} style={{ borderRadius: 14, overflow: 'hidden', width: '100%' }}>
-                <LinearGradient colors={[step.color, step.color + 'CC']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                  style={{ padding: 16, alignItems: 'center' }}>
-                  <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '800', letterSpacing: 1 }}>
-                    {isLast ? "LET'S GO!" : 'NEXT'}
-                  </Text>
-                </LinearGradient>
-              </TouchableOpacity>
-
-              {!isLast && (
-                <TouchableOpacity onPress={() => setShowOnboarding(false)} style={{ padding: 14 }}>
-                  <Text style={{ color: '#555', fontSize: 13 }}>Skip</Text>
-                </TouchableOpacity>
-              )}
+          <View style={[S.overlay, { backgroundColor: step.color }]}>
+            <SprayArt on={step.color} />
+            <View style={{ width: '100%', maxWidth: 400, flex: 1, justifyContent: 'center', alignItems: 'center', gap: 18 }}>
+              <Pop key={onboardingStep} style={{ marginBottom: 20 }}>
+                <View style={{ transform: [{ rotate: onboardingStep % 2 ? '8deg' : '-8deg' }] }}>
+                  <Die value={onboardingStep + 1} size={170} />
+                </View>
+              </Pop>
+              <Tag center size={48} block={C.red}>{step.title}</Tag>
+              <T center color={C.ink} style={{ fontSize: 17, lineHeight: 25, minHeight: 100 }}>{step.text}</T>
+            </View>
+            <View style={{ width: '100%', maxWidth: 400 }}>
+              <PushButton kind="light" label={isLast ? 'Start rolling' : 'Next'}
+                onPress={() => { if (isLast) setShowOnboarding(false); else setOnboardingStep(onboardingStep + 1); }} />
+              <TextButton label={isLast ? ' ' : 'Skip'} disabled={isLast} color={C.ink} onPress={() => setShowOnboarding(false)} style={{ marginTop: 6 }} />
             </View>
           </View>
         );
       })()}
 
       {/* ==================== PAYWALL MODAL ==================== */}
-      {showPaywall && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', alignItems: 'center', padding: 24, zIndex: 999 }}>
-          <View style={{ width: '100%', maxWidth: 380, backgroundColor: '#111128', borderRadius: 24, padding: 32, borderWidth: 1, borderColor: 'rgba(255,107,53,0.2)', alignItems: 'center' }}>
-            <Text style={{ fontSize: 48, marginBottom: 12 }}>🎲</Text>
-            <Text style={{ fontSize: 28, fontWeight: '900', color: '#FF6B35', marginBottom: 4 }}>DICED PRO</Text>
-            <Text style={{ fontSize: 12, color: '#888', letterSpacing: 2, marginBottom: 24 }}>UNLOCK UNLIMITED WORKOUTS</Text>
-
-            <View style={{ width: '100%', marginBottom: 24 }}>
-              {[
-                { icon: '♾️', text: 'Unlimited workouts' },
-                { icon: '📊', text: 'Full workout history' },
-                { icon: '🏋️', text: 'Custom exercises' },
-                { icon: '💪', text: 'Body heatmap tracking' },
-                { icon: '⚡', text: 'Priority support' },
-              ].map((f, i) => (
-                <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)' }}>
-                  <Text style={{ fontSize: 18 }}>{f.icon}</Text>
-                  <Text style={{ color: '#DDD', fontSize: 14, fontWeight: '500' }}>{f.text}</Text>
-                </View>
-              ))}
-            </View>
-
-            <View style={{ width: '100%', gap: 10 }}>
-              <TouchableOpacity style={{ borderRadius: 14, overflow: 'hidden' }}
-                onPress={() => {
-                  // TODO: integrate payment (Stripe, RevenueCat, etc.)
-                  Alert.alert('Coming Soon', 'Payment integration is being set up. Contact juice@dicedfitness.com for early access pricing.');
-                }}>
-                <LinearGradient colors={['#FF6B35', '#FF2D2D']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                  style={{ padding: 16, alignItems: 'center' }}>
-                  <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '800', letterSpacing: 1 }}>UPGRADE — $9.99/mo</Text>
-                </LinearGradient>
-              </TouchableOpacity>
-
-              <TouchableOpacity onPress={() => {
-                  Alert.alert('Coming Soon', 'Payment integration is being set up. Contact juice@dicedfitness.com for early access pricing.');
-                }}
-                style={{ padding: 14, alignItems: 'center', borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,107,53,0.25)', backgroundColor: 'rgba(255,107,53,0.06)' }}>
-                <Text style={{ color: '#FF6B35', fontSize: 14, fontWeight: '700' }}>$79.99/year (save 33%)</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity onPress={() => setShowPaywall(false)} style={{ padding: 12, alignItems: 'center' }}>
-                <Text style={{ color: '#666', fontSize: 13 }}>Maybe later</Text>
-              </TouchableOpacity>
-            </View>
+      {showPaywall && (() => {
+        // TODO: integrate payment (Stripe, RevenueCat, etc.)
+        const comingSoon = () => Alert.alert('Coming soon', 'Payment integration is being set up. Contact juice@dicedfitness.com for early access pricing.');
+        return (
+          <View style={[S.overlay, { backgroundColor: C.table }]}>
+            <ScrollView style={{ width: '100%', maxWidth: 400 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14 }}>
+              <View style={{ alignItems: 'center', backgroundColor: C.yellow, borderRadius: R.tray, padding: 24, gap: 18 }}>
+                <SprayArt on={C.yellow} />
+                <DiceRow values={[6, 6]} size={84} rolling={false} />
+                <Tag center size={48} block={C.red}>Diced Pro</Tag>
+              </View>
+              <Panel style={{ gap: 12 }}>
+                {['Unlimited workouts', 'Full workout history', 'Custom exercises', 'Muscle status tracking', 'Priority support'].map(f => (
+                  <View key={f} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <Icon name="check" color={C.yellow} />
+                    <T>{f}</T>
+                  </View>
+                ))}
+              </Panel>
+              <PushButton label="Get Pro, $9.99 a month" onPress={comingSoon} />
+              <PushButton kind="quiet" label="$79.99 a year (save 33%)" onPress={comingSoon} />
+              <TextButton label="Maybe later" onPress={() => setShowPaywall(false)} />
+            </ScrollView>
           </View>
-        </View>
-      )}
-    </LinearGradient>
+        );
+      })()}
+    </View>
   );
 }
 
 // ============================================================
 // SHARED STYLES
 // ============================================================
+// Android draws behind the system bars and RN's SafeAreaView only covers iOS.
+const ANDROID_TOP = Platform.OS === 'android' ? (NativeStatusBar.currentHeight || 0) : 0;
+const ANDROID_BOTTOM = Platform.OS === 'android' ? 24 : 0;
+
 const S = {
-  screenHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18,
+  root: { flex: 1, backgroundColor: C.table, paddingTop: ANDROID_TOP },
+  page: { padding: 18, paddingBottom: 28 + ANDROID_BOTTOM, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  footer: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12 + ANDROID_BOTTOM, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  overlay: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999,
+    alignItems: 'center', paddingHorizontal: 24, paddingTop: 60, paddingBottom: 32,
   },
-  screenTitle: {
-    fontSize: 14, fontWeight: '800', color: '#FF6B35',
-  },
-  backBtn: {
-    paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.04)',
-  },
-  backBtnText: {
-    color: '#999', fontSize: 12,
-  },
-  landingCard: {
-    padding: 20, borderRadius: 16,
-    borderWidth: 2, borderColor: 'rgba(255,107,53,0.3)',
-    backgroundColor: 'rgba(255,107,53,0.06)',
-    flexDirection: 'row', alignItems: 'center', gap: 16,
-  },
-  landingIconBg: {
-    width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-  },
-  landingCardTitle: {
-    fontSize: 18, fontWeight: '800', color: '#FFF', letterSpacing: 1,
-  },
-  landingCardSub: {
-    fontSize: 12, color: '#888', marginTop: 2,
-  },
-  weightArrowBtn: {
-    width: 36, height: 36, borderRadius: 8,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-  },
-  formLabel: {
-    fontSize: 11, color: '#888', marginBottom: 4,
-  },
-  textInput: {
-    padding: 11, borderRadius: 10,
-    borderWidth: 2, borderColor: 'rgba(255,255,255,0.08)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    color: '#FFF', fontSize: 14,
+  label: { fontFamily: F.bold, marginTop: 18, marginBottom: 8 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  input: {
+    minHeight: 52, paddingHorizontal: 16, paddingVertical: 12, borderRadius: R.control,
+    backgroundColor: C.raised, color: C.text, fontFamily: F.body, fontSize: 16,
   },
 };
