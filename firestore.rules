@@ -13,11 +13,31 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function changesOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+    function isNewTrialProfile(data) {
+      return data.keys().hasOnly(['email', 'name', 'status', 'role', 'joined', 'lastActive',
+                                  'workouts', 'gymId', 'expires', 'promoCode'])
+        && data.role == 'user'
+        && data.status == 'trial'
+        && data.workouts == 0
+        && data.gymId == null
+        && data.expires == null;
+    }
+
     // ---------- User profile docs ----------
     match /users/{uid} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
-      allow create: if isSignedIn() && request.auth.uid == uid;
-      allow update: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      // Everyone signs up as a plain trial user. Only admins (or the Admin SDK) can
+      // grant a role, premium status or a gym, because isAdmin() trusts this doc.
+      allow create: if isOwner(uid) && isNewTrialProfile(request.resource.data);
+      allow update: if isAdmin() || (isOwner(uid) && changesOnly(['email', 'name', 'lastActive', 'workouts']));
+      // Owners need this for in-app account deletion.
+      allow delete: if isOwner(uid);
       allow list: if isAdmin();
     }
 
