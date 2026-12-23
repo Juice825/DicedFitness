@@ -620,12 +620,18 @@ export default function App() {
     setWorkoutHistory(list);
   };
 
-  const saveWorkoutToFirestore = async ({ id, ...workout }) => {
+  // Called after every set and again when the workout ends. Every call writes to
+  // the same id, so repeated saves can't create duplicates.
+  const saveWorkoutToFirestore = async ({ id, ...workout }, { complete, isNew }) => {
     if (!user) return;
     await setDoc(doc(db, 'users', user.uid, 'workouts', id), {
       ...workout,
-      createdAt: serverTimestamp(),
-    });
+      status: complete ? 'complete' : 'in_progress',
+      updatedAt: serverTimestamp(),
+      ...(isNew ? { createdAt: serverTimestamp() } : null),
+    }, { merge: true });
+    // Everything below counts a session, so it must run once, at the end.
+    if (!complete) return;
     try { await updateDoc(doc(db, 'users', user.uid), { workouts: increment(1), lastActive: new Date().toISOString().split('T')[0] }); } catch (_) {}
     try {
       // Pull fresh profile — gymId may have been assigned via admin panel after login
@@ -752,7 +758,8 @@ export default function App() {
   const rotTargetRef = useRef(0);
   const totalRollsRef = useRef(0);
   const totalRepsRef = useRef(0);
-  const savedWorkoutIdRef = useRef(null);
+  const workoutIdRef = useRef(null); // set on the first logged set, cleared by reset()
+  const rollTimerRef = useRef(null);
   const recentPicksRef = useRef([]);
   const recentHiitPicksRef = useRef([]);
 
@@ -825,7 +832,7 @@ export default function App() {
     setRolling(true);
     setCurrentDiceCount(dc);
     let count = 0;
-    const iv = setInterval(() => {
+    const iv = rollTimerRef.current = setInterval(() => {
       setDiceVals(Array.from({ length: dc }, () => Math.floor(Math.random() * 6) + 1));
       count++;
       if (count >= 14) {
@@ -887,9 +894,9 @@ export default function App() {
     if (log.length === 0) return;
     const newLog = [...log.slice(0, -1), { ...log[log.length - 1], weight: w }];
     setLog(newLog);
-    // The workout is saved on the final roll, before its weight can be entered,
-    // so later changes have to update the saved copy too.
-    const id = savedWorkoutIdRef.current;
+    // Autosave stops once the workout is done, but the final set's weight is
+    // entered after that, so update the saved copy here.
+    const id = workoutIdRef.current;
     if (!done || !id || !user) return;
     const savedLog = toSavedLog(newLog);
     setWorkoutHistory(prev => prev.map(h => (h.id === id ? { ...h, log: savedLog } : h)));
@@ -926,6 +933,9 @@ export default function App() {
   };
 
   const reset = () => {
+    // Stop a roll in progress, or it would log a set into the next workout.
+    clearInterval(rollTimerRef.current); setRolling(false);
+    workoutIdRef.current = null;
     setTotalRolls(0); setTotalReps(0); setLog([]); setSkipLog([]); setCurEx(null); setOptions(null);
     setRollsLeft(0); setRotTarget(0); setDone(false); setDiceVals(Array(numDice).fill(1));
     setCurrentDiceCount(numDice); setSelectedWeight(null);
@@ -937,32 +947,51 @@ export default function App() {
     setTimerSeconds(0); setTimerPhase(null); timerSecondsRef.current = 0;
   };
 
+  const buildWorkout = () => ({
+    id: workoutIdRef.current,
+    date: new Date().toISOString(),
+    time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+    mode: workoutMode,
+    totalRolls, totalReps,
+    uniqueExercises: [...new Set(log.map(e => e.name))].length,
+    skipped: skipLog.length,
+    muscles: BODY_PART_CONFIG.filter(g => log.some(e => e.group === g.id)).map(g => ({
+      id: g.id, label: g.label, icon: g.icon, color: g.color,
+      reps: log.filter(e => e.group === g.id).reduce((a, b) => a + b.reps, 0),
+    })),
+    log: toSavedLog(log),
+  });
+
+  const finishWorkout = () => {
+    const workout = buildWorkout();
+    // Update local state immediately so heatmap reflects the workout right away
+    setWorkoutHistory(prev => [workout, ...prev.filter(w => w.id !== workout.id)]);
+    saveWorkoutToFirestore(workout, { complete: true })
+      .then(() => loadUserData(user.uid)) // refresh history from Firestore
+      .catch(e => console.error('[Diced] Failed to save workout:', e.code, e.message));
+  };
+
+  // Save after every set, so a crash or a closed app doesn't lose the workout.
   useEffect(() => {
-    if (done && log.length > 0) {
-      const id = doc(collection(db, 'users', user.uid, 'workouts')).id;
-      savedWorkoutIdRef.current = id;
-      const workout = {
-        id,
-        date: new Date().toISOString(),
-        time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
-        mode: workoutMode,
-        totalRolls, totalReps,
-        uniqueExercises: [...new Set(log.map(e => e.name))].length,
-        skipped: skipLog.length,
-        muscles: BODY_PART_CONFIG.filter(g => log.some(e => e.group === g.id)).map(g => ({
-          id: g.id, label: g.label, icon: g.icon, color: g.color,
-          reps: log.filter(e => e.group === g.id).reduce((a, b) => a + b.reps, 0),
-        })),
-        log: toSavedLog(log),
-      };
-      // Update local state immediately so heatmap reflects the workout right away
-      setWorkoutHistory(prev => [workout, ...prev]);
-      // Also persist to Firestore
-      saveWorkoutToFirestore(workout).then(() => {
-        loadUserData(user.uid); // refresh history from Firestore
-      }).catch(() => {});
-    }
+    if (log.length === 0 || !user) return;
+    const isNew = !workoutIdRef.current;
+    if (isNew) workoutIdRef.current = doc(collection(db, 'users', user.uid, 'workouts')).id;
+    if (done) return; // the effect below saves the finished workout
+    saveWorkoutToFirestore(buildWorkout(), { complete: false, isNew })
+      .catch(e => console.error('[Diced] Failed to autosave workout:', e.code, e.message));
+  }, [log]);
+
+  useEffect(() => {
+    if (done && log.length > 0) finishWorkout();
   }, [done]);
+
+  // Leaving early ends the workout and keeps what was logged.
+  const leaveWorkout = () => {
+    if (done) { reset(); setScreen('landing'); return; }
+    if (log.length > 0) finishWorkout();
+    reset();
+    setScreen('setup');
+  };
 
   const hasSel = workoutMode === 'hiit' ? selHiitCats.length > 0 : (Object.keys(selSubs).length > 0 && selEquip.length > 0);
   const isTrialExpired = userProfile && userProfile.status === 'trial' && workoutHistory.length >= TRIAL_LIMIT;
@@ -997,6 +1026,15 @@ export default function App() {
       }
     });
     return best;
+  };
+
+  // Sets from the most recent earlier workout with this exercise, e.g. "11 at 45 lbs, 9".
+  const getLastTime = (exerciseName) => {
+    const last = workoutHistory.find(w => w.id !== workoutIdRef.current && w.log?.some(e => e.name === exerciseName));
+    if (!last) return null;
+    return last.log.filter(e => e.name === exerciseName)
+      .map(e => `${e.reps}${last.mode === 'hiit' ? 's' : ''}${e.weight ? ` at ${fmtWeight(e.weight).toLowerCase()}` : ''}`)
+      .join(', ');
   };
 
   const resetAddForm = () => {
@@ -1150,6 +1188,7 @@ export default function App() {
     : `Roll set ${rotTarget - rollsLeft + 1} of ${rotTarget}`;
   const exSets = getCurrentExSets();
   const pr = curEx ? getPR(curEx.name) : null;
+  const lastTime = curEx ? getLastTime(curEx.name) : null;
   const call = callRoll(diceVals);
 
   return (
@@ -1370,8 +1409,8 @@ export default function App() {
           <View style={{ flex: 1 }}>
             <ScrollView contentContainerStyle={[S.page, { gap: 14 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                <IconButton icon={done ? 'close' : 'chevron-left'} label={done ? 'Home' : 'Back to setup'}
-                  onPress={() => { if (done) { reset(); setScreen('landing'); } else { setScreen('setup'); } }} />
+                <IconButton icon={done ? 'close' : 'chevron-left'} label={done ? 'Home' : log.length > 0 ? 'Save and leave workout' : 'Back to setup'}
+                  onPress={leaveWorkout} />
                 <View style={{ flex: 1, gap: 6 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                     <T style={{ fontFamily: F.bold }}>{totalRolls} of {plural(goalRolls, isHiit ? 'round' : 'roll')}</T>
@@ -1485,6 +1524,7 @@ export default function App() {
               {showResult && exSets.length > 0 && (
                 <Panel style={{ gap: 8 }}>
                   <T v="strong">{plural(exSets.length, 'set')} done</T>
+                  {lastTime ? <T v="small">Last time: {lastTime}</T> : null}
                   {exSets.map((s, idx) => (
                     <View key={idx} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                       <T>{amount(s.reps)}{s.weight ? ` at ${fmtWeight(s.weight).toLowerCase()}` : ''}</T>
